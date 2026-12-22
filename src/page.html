@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Хор в кармане</title>
+<meta name="claude:search" content="Приложение для записи акапеллы в 2–9 окошек (квадрат, вертикально или горизонтально), похожее на Acapella Maker. Человек записывает опорную дорожку, поёт под неё каждую партию на камеру, а программа сама убирает задержку Bluetooth-наушников и сводит всё в одно видео. Бордовая сцена, цветные окошки с поющими лицами.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Unbounded:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#45101f;--deep:#2c0912;--ink:#fff1ee;--soft:#e9bdb8;--line:#7a3343;--hot:#ffcb3d;--on:#2c0912}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Unbounded,"Golos Text",sans-serif;line-height:1.1;margin:0}h1{font-size:20px}h2{font-size:22px}
+p{margin:0}.soft{color:var(--soft);font-size:14px}
+button,select,.file{font:600 16px/1.2 "Golos Text",system-ui,sans-serif;min-height:46px;border:0;border-radius:12px;padding:10px 16px;background:var(--line);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button.main{background:var(--hot);color:var(--on)}button.red{background:#ff5a4d;color:var(--on)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input[type=range]{width:100%;height:32px;accent-color:var(--hot);margin:0}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--hot);flex:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{max-width:1060px;margin:auto;padding:12px 16px 32px;display:grid;gap:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#proj{max-width:55%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+#stage{--r:1;position:relative;width:min(100%,68vh*var(--r));margin-inline:auto;aspect-ratio:var(--r);container-type:size;background:var(--deep);border-radius:14px;overflow:hidden}
+.cell{position:absolute;padding:0;border-radius:0;overflow:hidden;border:0;display:block;min-height:0;color:var(--on)}
+.cell svg{position:absolute;inset:0;width:100%;height:100%}.cell video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;max-width:none;transform-origin:50% 50%}
+#inner{isolation:isolate;background:#000;position:absolute;overflow:hidden}#art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.pet .tag{left:50%;bottom:auto;transform:translateX(-50%);max-width:none;white-space:nowrap;padding:2px 7px}
+.tag{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);background:var(--deep);color:var(--ink);border-radius:8px;padding:4px 8px;font-size:13px;text-align:left}
+.tag.hot{background:var(--hot);color:var(--on)}
+.big{position:absolute;inset:0;display:grid;place-items:center;font:700 min(38vw,190px)/1 Unbounded,'Golos Text',sans-serif;color:#fff;opacity:.34;text-shadow:0 0 18px #000;pointer-events:none}
+#side{display:grid;gap:14px;align-content:start}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1}
+#time{font-variant-numeric:tabular-nums;font-size:14px}
+#say{min-height:24px;font-size:15px}
+#guide{background:var(--deep);border-radius:14px;padding:14px;display:grid;gap:10px}
+#crop{display:block;margin:auto;max-width:100%;background:#160408;border-radius:10px;touch-action:none;cursor:grab}#mix{background:var(--deep);border-radius:14px;padding:14px;display:grid;gap:6px}#rows label{display:grid;grid-template-columns:34px minmax(0,1fr) 52px;gap:10px;align-items:center;min-height:44px}#rows b{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--on)}#rows span{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+#gwave,#fitc{width:100%;height:56px;display:block}#fitc{height:170px;background:var(--deep);border-radius:12px}
+#frame{background:var(--deep);border-radius:14px;padding:14px;display:grid;gap:10px}.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}.seg button{padding:8px 0;font-size:15px}.seg [aria-pressed=true]{background:var(--ink);color:var(--on)}
+.edge{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}.inks[hidden]{display:none}.inks{display:flex;gap:8px;flex-wrap:wrap}.inks button{width:44px;min-height:44px;padding:0;border:2px solid var(--line);border-radius:50%}.inks [aria-pressed=true]{outline:3px solid var(--hot);outline-offset:2px}
+.inks label{position:relative;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;border-radius:22px;background:var(--line);font-size:15px;font-weight:600;cursor:pointer}.inks label[data-on='1']{outline:3px solid var(--hot);outline-offset:2px}.inks input{width:34px;height:34px;padding:0;border:0;background:none;cursor:pointer}
+#lays{display:flex;flex-wrap:wrap;gap:8px}#lays button{padding:6px;background:none;border-radius:10px;border:2px solid transparent;min-width:52px;min-height:56px}#lays [aria-pressed=true]{border-color:var(--hot)}
+#lays polygon{fill:var(--soft);stroke:var(--deep);stroke-width:2px;vector-effect:non-scaling-stroke}#lays [aria-pressed=true] polygon{fill:var(--hot)}
+#lays i{position:relative;display:block}#lays u{position:absolute;border:1px solid var(--deep);background:var(--soft);border-radius:3px}#lays [aria-pressed=true] u{background:var(--hot)}
+label.chk{display:flex;gap:10px;align-items:center;min-height:44px}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px}header{grid-column:1/-1}#stage{width:min(100%,(100vh - 100px)*var(--r));align-self:start}}
+</style>
+<main>
+<header><h1>Хор в кармане</h1><button id="proj">Проект</button></header>
+<div id="stage"><div id="inner" aria-label="Окошки"></div><svg id="art" aria-hidden="true"></svg></div>
+<div id="side">
+  <div class="row"><button id="play" class="main" disabled>Слушать</button><input class="grow" id="seek" type="range" min="0" max="100" step="0.05" value="0" aria-label="Место в песне"><span id="time">0:00</span></div>
+  <p id="say" role="status"></p>
+  <div id="mix" hidden><div class="row"><strong class="grow">Громкость голосов</strong><button id="level">Выровнять</button></div><div id="rows"></div><p class="soft">Чистка шума во всех окошках</p><div class="seg" id="cleans"></div></div>
+  <div id="guide">
+    <div class="row"><strong class="grow">Опора</strong><span class="soft" id="ginfo"></span></div>
+    <canvas id="gwave" hidden></canvas>
+    <p class="soft" id="ghelp">Дорожка, под которую поёшь. В готовое видео она не попадёт. Чем чётче вступления, тем точнее подгонка.</p>
+    <div class="row"><button id="grec" class="main">Записать опору</button><label class="file" id="gpick">Взять файл<input id="gfile" type="file" accept="audio/*,video/*" hidden></label><button id="gplay" hidden>Слушать опору</button></div>
+    <label class="chk" id="gonl" hidden><input type="checkbox" id="gon">Играть опору вместе с окошками</label>
+  </div>
+  <div id="frame"><strong>Кадр</strong>
+   <div class="seg" id="ratios"></div>
+   <p class="soft">Сколько окошек</p><div class="seg" id="counts"></div>
+   <p class="soft">Как расположить</p><div id="lays"></div>
+   <div class="edge"><label class="fld"><span>Линии между окошками <b id="fvl"></b></span><input id="fwl" type="range" min="-120" max="40" step="1"></label><p class="soft" id="fhint"></p>
+    <div class="inks" id="fcl"><label title="Свой цвет">Свой<input id="fil" type="color" aria-label="Линии между окошками: свой цвет"></label></div></div>
+   <div class="edge"><label class="fld"><span>Рамка вокруг кадра <b id="fvo"></b></span><input id="fwo" type="range" min="0" max="60" step="1"></label>
+    <div class="inks" id="fco"><label title="Свой цвет">Свой<input id="fio" type="color" aria-label="Рамка вокруг кадра: свой цвет"></label></div></div>
+  </div>
+  <button id="export" disabled>Собрать видео</button>
+</div>
+</main>
+<style>
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(520px,100%);max-width:100%;max-height:92dvh;border-radius:18px 18px 0 0;margin:auto auto 0;overflow:auto}
+dialog::backdrop{background:#14030899}
+@media(min-width:600px){dialog{margin:auto;border-radius:18px}}
+.pad{padding:18px;display:grid;gap:14px}
+.fld{display:grid;gap:2px}.fld>span{display:flex;justify-content:space-between;gap:8px}
+#rec{width:100%;height:100dvh;max-height:none;border-radius:0;margin:0;background:var(--deep);overflow:hidden}
+#rec[open]{display:flex;flex-direction:column}
+#cam{position:relative;flex:1;overflow:hidden;background:#160408;container-type:size;display:grid;place-items:center}#shot{--a:1;position:relative;overflow:hidden;width:min(100cqw - 16px,(100cqh - 16px)*var(--a));aspect-ratio:var(--a);border-radius:10px;outline:2px solid var(--hot);background:#000}#shot[data-p='1']{outline:0}#cam .mask polygon{fill:none;stroke:var(--hot);stroke-width:3px;vector-effect:non-scaling-stroke}#shot.free{width:100cqw;height:100cqh;aspect-ratio:auto;outline:0;border-radius:0}#cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}#cam svg{position:absolute;inset:0;width:100%;height:100%}
+#num{position:absolute;inset:0;display:grid;place-items:center;font:700 140px/1 Unbounded,sans-serif;text-shadow:0 2px 24px #000;pointer-events:none}
+#live{position:absolute;top:14px;left:14px;background:#ff5a4d;color:var(--on);border-radius:8px;padding:6px 10px;font-weight:600;font-variant-numeric:tabular-nums}
+#lvl{height:10px;background:var(--line);overflow:hidden}#lvl i{display:block;height:100%;width:0;background:var(--hot)}
+#plist button{width:100%;justify-content:space-between}
+#pname{font:16px "Golos Text",sans-serif;min-height:46px;border-radius:12px;border:0;padding:10px 14px;background:var(--deep);color:var(--ink);width:100%}
+</style>
+<dialog id="rec" aria-label="Запись"><div id="cam"><div id="shot"><video id="preview" muted playsinline autoplay></video><div id="rbig" class="big" aria-hidden="true"></div><div id="num"></div></div><div id="live" hidden></div></div><div id="lvl"><i></i></div>
+ <div class="pad"><p id="rmsg" class="soft"></p><label class="fld" id="micl"><span>Микрофон</span><select id="mic"></select></label>
+ <div class="row"><button id="rgo" class="red grow">Начать запись</button><button id="ragain" hidden>Заново</button><button id="rclose">Закрыть</button></div></div></dialog>
+<dialog id="win" aria-label="Окошко"><div class="pad">
+ <div class="row"><h2 class="grow" id="wt"></h2><button id="wclose">Готово</button></div>
+ <strong>Картинка</strong><canvas id="crop" aria-label="Кадр окошка: двигай пальцем"></canvas>
+ <p class="soft" id="chint">Двигай картинку пальцем. Крупнее и мельче: двумя пальцами или ползунком.</p>
+ <label class="fld"><span>Крупность <b id="czv"></b></span><input id="cz" type="range" min="1" max="4" step="0.02"></label>
+ <label class="chk"><input id="cface" type="checkbox"><span id="cfl">Следить за лицом</span></label>
+ <button id="creset" hidden>Вернуть картинку как было</button>
+ <strong>Звук</strong><p class="soft" id="wfit"></p>
+ <canvas id="fitc"></canvas>
+ <p class="soft"><b style="color:#ffcb3d">Сверху опора.</b> Снизу голос: бледный до подгонки, яркий после. Цифры внизу: на сколько миллисекунд голос подвинут в этом месте.</p>
+ <label class="fld"><span>Место в песне <b id="wpv"></b></span><input id="wpos" type="range" min="0" step="0.25"></label>
+ <div class="row" id="nudge"><button id="wl" class="grow">Раньше</button><button id="wduo" class="main grow">Проверить с опорой</button><button id="wr" class="grow">Позже</button></div>
+ <p class="soft" id="whand"></p><button id="wundo" hidden>Убрать мои правки</button>
+ <div class="row"><button id="wsolo" class="main grow">Слушать одно</button><button id="wredo" class="grow">Перепеть</button></div>
+ <label class="fld"><span>Подгонка</span><select id="wmode"><option value="fit">Сдвиг и плавная подгонка</option><option value="shift">Только общий сдвиг</option><option value="off">Выключена</option></select></label>
+ <label class="fld"><span>Чистка шума</span><select id="wclean"><option value="off">Выключена</option><option value="soft">Мягкая</option><option value="hard">Сильная</option></select></label>
+ <label class="fld"><span>Подвинуть вручную <b id="wsv"></b></span><input id="wshift" type="range" min="-500" max="500" step="5"></label>
+ <label class="fld"><span>Губы относительно голоса <b id="wlv"></b></span><input id="wlips" type="range" min="-400" max="400" step="10"></label>
+ <label class="fld"><span>Громкость <b id="wvv"></b></span><input id="wvol" type="range" min="0" max="300" step="5"></label>
+ <label class="chk"><input id="wmir" type="checkbox">Зеркально</label>
+ <label class="fld"><span>Поменять местами</span><select id="wswap"></select></label>
+ <button id="wdel">Удалить запись</button></div></dialog>
+<dialog id="prj" aria-label="Проекты"><div class="pad"><div class="row"><h2 class="grow">Проекты</h2><button id="pclose">Готово</button></div>
+ <label class="fld"><span>Название этого проекта</span><input id="pname" maxlength="60"></label>
+ <div id="plist" style="display:grid;gap:8px"></div><button id="pnew" class="main">Новый проект</button><p class="soft">Записи хранятся только в этом браузере на этом устройстве.</p></div></dialog>
+<dialog id="ask" aria-label="Подтверждение"><div class="pad"><p id="askt"></p><div class="row"><button id="asky" class="red grow">Да</button><button id="askn" class="grow">Отмена</button></div></div></dialog>
+<dialog id="exp" aria-label="Готовое видео"><div class="pad"><h2 id="et">Собираю видео</h2><canvas id="out" width="720" height="720" style="width:100%;border-radius:12px;background:#160408"></canvas><p class="soft" id="emsg"></p><div class="row"><button id="esave" class="main grow" hidden>Сохранить</button><button id="eclose" class="grow">Отмена</button></div></div></dialog>
+<!-- Распознаватель лица: pico.js, лицензия MIT, Nenad Markus, github.com/nenadmarkus/picojs. Работает на устройстве, видео никуда не уходит. -->
+<script type="text/plain" id="cascade">/*CASCADE*/</script>
+<script>
+/*PICO*/
+</script>
+<script id="dsp">
+/*DSP*/
+</script>
+<script>
+const $=i=>document.getElementById(i), COL=['#ff7a59','#ffa8c5','#2fb8a6','#ffcb3d','#6f9bff','#f4e3d7','#c98bff','#8fd14f','#ff5a7a'];
+const RATIO={'1:1':[720,720],'9:16':[720,1280],'16:9':[1280,720]};
+// r — рядами, c — столбцами; числа — сколько окошек в каждом ряду или столбце, *2 — вдвое шире
+const LAY={2:'c1,1 r1,1 c1*2,1 r1*2,1',3:'c2,1 c1,2 r1,2 r2,1 c1,1,1 r1,1,1 c1*2,2 r1*2,2',4:'r2,2 c1,3 c3,1 r1,3 r3,1 c1,2,1 r1,2,1 c1*2,3 r1*2,3 c1,1,1,1 r1,1,1,1',
+5:'r2,3 r3,2 c2,3 c3,2 r2,1,2 c2,1,2 c1,2,2 c2,2,1 r1,2,2 r2,2,1 r1*2,4 c1*2,4',6:'r3,3 r2,2,2 r1,2,3 r3,2,1 c1,2,3 c3,2,1 r1,3,2 r2,4 r4,2 r1*2,5 c1*2,5',
+7:'r3,4 r4,3 c3,4 c4,3 r2,3,2 c2,3,2 r3,1,3 c3,1,3 r1,3,3 r3,3,1 c1,3,3 c3,3,1 r1,2,2,2',8:'r4,4 r2,2,2,2 r3,2,3 c3,2,3 r3,3,2 r2,3,3 c3,3,2 c2,3,3 r1,3,4 r1,2,2,3',9:'r3,3,3 r4,5 r5,4 r2,3,4 r4,3,2 r1,4,4 c1,4,4 r2,2,2,3 r1,2,2,2,2 c1,2,2,2,2'};
+function rects(l){const c=l[0]==='c',t=l.slice(1).split(',').map(v=>v.split('*').map(Number)),W=t.reduce((a,v)=>a+(v[1]||1),0),o=[];let p=0;for(const [n,k=1] of t){for(let i=0;i<n;i++)o.push(c?[p/W,i/n,k/W,1/n]:[i/n,p/W,1/n,k/W]);p+=k}return o}
+// цветок: f — лучи из центра, g — то же с круглой серединкой. Площади лепестков равны: у прямоугольника на каждую сторону приходится ровно четверть площади.
+// box — куда вписать видео: он выровнен по середине лепестка, чтобы лицо не ушло в угол. poly — видимая часть. Всё в долях кадра.
+function shapes(l,q,n){ if(l!=='f'&&l!=='g')return rects(l).map(b=>({box:b}));
+ const [W,H]=inner(q),core=l==='g',k=core?n-1:n,R=core?Math.min(Math.sqrt(W*H/n/Math.PI)*1.08,.36*Math.min(W,H)):0,C=[[0,0],[1,0],[1,1],[0,1],[0,0]],
+ edge=u=>{u=((u%1)+1)%1*4;const s=Math.floor(u),f=u-s;return [(C[s][0]+(C[s+1][0]-C[s][0])*f)*W,(C[s][1]+(C[s+1][1]-C[s][1])*f)*H]},ang=p=>Math.atan2(p[1]-H/2,p[0]-W/2),
+ make=p=>{let a=0,x=0,y=0;p.forEach((v,i)=>{const w=p[(i+1)%p.length],c=v[0]*w[1]-w[0]*v[1];a+=c;x+=(v[0]+w[0])*c;y+=(v[1]+w[1])*c});x/=3*a;y/=3*a;const w=Math.max(...p.map(v=>Math.abs(v[0]-x))),h=Math.max(...p.map(v=>Math.abs(v[1]-y)));
+  return {box:[(x-w)/W,(y-h)/H,2*w/W,2*h/H],poly:p.map(v=>[v[0]/W,v[1]/H]),size:Math.sqrt(Math.abs(a)/2)/H}},o=[];
+ for(let i=0;i<k;i++){const a=.125+(i-.5)/k,b=a+1/k,p=[edge(a)];for(let c=Math.floor(a*4+1e-9)+1;c<b*4-1e-9;c++)p.push(edge(c/4));p.push(edge(b));
+  if(!core)p.push([W/2,H/2]);else{let t1=ang(edge(b)),t0=ang(edge(a));while(t1<t0)t1+=2*Math.PI;for(let j=0;j<=20;j++){const t=t1+(t0-t1)*j/20;p.push([W/2+R*Math.cos(t),H/2+R*Math.sin(t)])}}
+  o.push(make(p))}
+ if(core)o.push(make(Array.from({length:60},(_,j)=>[W/2+R*Math.cos(j*Math.PI/30),H/2+R*Math.sin(j*Math.PI/30)])));return o}
+// Наплыв (толщина линий меньше нуля): окошки чуть расширяются, а доли видимости соседей в каждой точке дают ровно единицу
+const soft=w=>Math.max(1,Math.round(w/12));   // радиус растворения в точках маски, маска втрое мельче кадра
+function cells(l,q,n){const S=shapes(l,q,n),b=-P.fr.l.w;if(b<=0)return S;const [W,H]=inner(q),e=(2*soft(b)+1.5)*3,x=e/W,y=e/H;
+ return S.map(z=>{const [a,c,w,h]=z.box,L=z.poly||a>1e-4?x:0,T=z.poly||c>1e-4?y:0,R=z.poly||a+w<1-1e-4?x:0,B=z.poly||c+h<1-1e-4?y:0;
+  // края — ровно по сетке маски, иначе соседние доли не сойдутся в единицу
+  const gx=Math.round(W/3),gy=Math.round(H/3),x0=Math.floor((a-L)*gx+1e-6)/gx,y0=Math.floor((c-T)*gy+1e-6)/gy,x1=Math.ceil((a+w+R)*gx-1e-6)/gx,y1=Math.ceil((c+h+B)*gy-1e-6)/gy;return {...z,base:z.box,box:[x0,y0,x1-x0,y1-y0]}})}
+let maskKey='',maskVal=null;
+function masks(){const key=[P.lay,P.ratio,P.count,P.fr.l.w,P.fr.o.w].join();if(key===maskKey)return maskVal;
+ const [W,H]=inner(P.ratio),k=1/3,w=Math.round(W*k),h=Math.round(H*k),S=cells(P.lay,P.ratio,P.count),rad=soft(-P.fr.l.w),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true}),tmp=new Float32Array(w*h),sum=new Float32Array(w*h);
+ const blur=(a,o,n,m,sn,sm)=>{for(let j=0;j<m;j++){let s=0;const at=i=>a[j*sm+Math.max(0,Math.min(n-1,i))*sn];for(let i=-rad;i<=rad;i++)s+=at(i);for(let i=0;i<n;i++){o[j*sm+i*sn]=s/(2*rad+1);s+=at(i+rad+1)-at(i-rad)}}};
+ const A=S.map(z=>{g.clearRect(0,0,w,h);g.beginPath();const [x,y,p,q]=z.base;(z.poly||[[x,y],[x+p,y],[x+p,y+q],[x,y+q]]).forEach((v,i)=>g[i?'lineTo':'moveTo'](v[0]*w,v[1]*h));g.fill();const d=g.getImageData(0,0,w,h).data,a=new Float32Array(w*h);for(let i=0;i<a.length;i++)a[i]=d[i*4+3];
+  for(let t=0;t<2;t++){blur(a,tmp,w,h,1,w);blur(tmp,a,h,w,w,1)}for(let i=0;i<a.length;i++)sum[i]+=a[i];return a});
+ maskKey=key;return maskVal=A.map((a,n)=>{const [x,y,p,q]=S[n].box,ox=Math.round(x*w),oy=Math.round(y*h),m=document.createElement('canvas'),mw=m.width=Math.round(p*w),mh=m.height=Math.round(q*h),z=m.getContext('2d'),im=z.createImageData(mw,mh);
+  for(let j=0;j<mh;j++){const v=Math.max(0,Math.min(h-1,oy+j))*w;for(let i=0;i<mw;i++){const t=v+Math.max(0,Math.min(w-1,ox+i));im.data[(j*mw+i)*4+3]=Math.round(255*a[t]/(sum[t]||1))}}
+  z.putImageData(im,0,0);return {c:m,url:m.toDataURL()}})}
+const inBox=s=>s.poly.map(([x,y])=>[(x-s.box[0])/s.box[2]*100,(y-s.box[1])/s.box[3]*100]);
+const pts=p=>p.map(v=>v.map(z=>z.toFixed(2)).join()).join(' ');
+const lays=(n,q)=>[...plain(n,q),...(n>2?['f']:[]),...(n>3?['g']:[])];
+// слишком узкие не предлагаем: ни одно окошко не вытянуто в 2,5 раза и больше
+const plain=(n,q)=>{const [w,h]=RATIO[q];return LAY[n].split(' ').filter(l=>rects(l).every(r=>{const a=r[2]*w/(r[3]*h);return Math.max(a,1/a)<2.499}))};
+const auto=(n,q)=>{if(n===3&&q==='1:1')return 'c2,1';const [w,h]=RATIO[q],bad=l=>rects(l).reduce((a,r)=>a+Math.abs(Math.log(r[2]*w/(r[3]*h)/.85)),0);return plain(n,q).reduce((a,b)=>bad(b)<bad(a)-1e-6?b:a)};
+// рамка: o — вокруг всего кадра, l — линии между окошками; толщина в точках готового видео (короткая сторона 720)
+const FR=()=>({o:{w:0,c:'#2c0912'},l:{w:5,c:'#2c0912'}}), inner=q=>RATIO[q].map(v=>v-2*P.fr.o.w);
+// линии рисуются только там, где окошки граничат друг с другом. Одна и та же строка идёт и на экран, и в видео
+function lines(S,W,H){const f=v=>v.toFixed(1);let d='';for(const z of S){const [x,y,w,h]=z.box,p=z.poly||[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];p.forEach((a,i)=>{const b=p[(i+1)%p.length];if([0,1].some(k=>[0,1].some(e=>Math.abs(a[k]-e)<1e-4&&Math.abs(b[k]-e)<1e-4)))return;d+=`M${f(a[0]*W)} ${f(a[1]*H)}L${f(b[0]*W)} ${f(b[1]*H)}`})}return d}
+const norm=p=>{const d=FR();p.fr={o:{...d.o,...p.fr?.o},l:{...d.l,...p.fr?.l}};p.ratio=RATIO[p.ratio]?p.ratio:'1:1';p.count=Math.max(2,Math.min(9,p.count));if(!p.lay||!lays(p.count,p.ratio).includes(p.lay)){p.lay=auto(p.count,p.ratio);p.own=false}return p};
+const say=t=>$('say').textContent=t, mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'), ms=v=>(v>0?'+':'')+v+' мс', sleep=t=>new Promise(r=>setTimeout(r,t));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function face(i){const c=COL[i%9],h=['M30 44Q32 18 50 18T70 44Q60 32 50 33T30 44','M28 66V42Q30 17 50 17T72 42V66Q66 40 50 32T28 66','M33 36Q50 10 67 36Q50 28 33 36','M29 46Q24 22 40 20Q48 10 58 18Q76 20 71 46Q64 30 50 32T29 46'][i%4];
+ return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-100" y="-100" width="300" height="300" fill="${c}"/><path d="M14 200V96Q18 78 50 78T86 96V200Z" fill="#2c0912"/><rect x="43" y="64" width="14" height="18" fill="#e9a98c"/><ellipse cx="50" cy="47" rx="20" ry="24" fill="#f6c3a6"/><path d="${h}" fill="#2c0912"/><path d="M37 44q4-4 8 0M55 44q4-4 8 0" fill="none" stroke="#2c0912" stroke-width="2" stroke-linecap="round"/><ellipse cx="50" cy="59" rx="${5+i%3*1.5}" ry="${6+i*2%4}" fill="#7d1630"/></svg>`}
+
+/* ---------- хранение ---------- */
+let DB=null; const mem={p:new Map,b:new Map};
+const openDB=()=>new Promise(r=>{try{const q=indexedDB.open('golosa',1);q.onupgradeneeded=()=>{q.result.createObjectStore('p');q.result.createObjectStore('b')};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);setTimeout(()=>r(null),4000)}catch(e){r(null)}});
+const tx=(s,m,f)=>new Promise((ok,no)=>{const t=DB.transaction(s,m),q=f(t.objectStore(s));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)});
+const put=(s,k,v)=>{mem[s].set(k,v);return DB?tx(s,'readwrite',o=>o.put(v,k)).catch(()=>say('Не хватило места в браузере: запись доживёт только до закрытия страницы.')):Promise.resolve()};
+const get=async(s,k)=>mem[s].get(k)??(DB?await tx(s,'readonly',o=>o.get(k)):undefined);
+const del=(s,k)=>{mem[s].delete(k);return DB?tx(s,'readwrite',o=>o.delete(k)):Promise.resolve()};
+const allP=async()=>DB?await tx('p','readonly',o=>o.getAll()):[...mem.p.values()];
+let P=null; const save=()=>{P.at=Date.now();return put('p',P.id,P)};
+const blank=()=>({id:uid(),name:'Песня от '+new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'}),count:4,guide:null,gon:false,wins:Array(9).fill(null),at:Date.now()});
+
+/* ---------- звук ---------- */
+let AC=null; const ac=()=>{AC=AC||new (window.AudioContext||webkitAudioContext)({latencyHint:'playback'});if(AC.state!=='running')AC.resume();return AC};
+const raw=new Map, warped=new Map;
+async function pcm(bid){ if(raw.has(bid))return raw.get(bid); const b=await get('b',bid); if(!b)throw Error('Запись не нашлась');
+ const a=await ac().decodeAudioData(await b.arrayBuffer()), x=new Float32Array(a.length); for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<x.length;i++)x[i]+=d[i]/a.numberOfChannels}
+ const r={x,sr:a.sampleRate}; raw.set(bid,r); return r}
+const buf=(x,sr)=>{const b=ac().createBuffer(1,Math.max(1,x.length),sr);b.copyToChannel(x,0);return b};
+let W=null,wGuide=null,wn=0; const wait=new Map;
+function worker(){ if(W)return W; W=new Worker(URL.createObjectURL(new Blob([$('dsp').textContent],{type:'text/javascript'})));
+ W.onmessage=e=>{const w=wait.get(e.data.id);wait.delete(e.data.id);e.data.error?w[1](Error(e.data.error)):w[0](e.data)};W.onerror=e=>{for(const w of wait.values())w[1](Error(e.message));wait.clear();W=null;wGuide=null};return W}
+const job=m=>new Promise((ok,no)=>{m.id=++wn;wait.set(m.id,[ok,no]);worker().postMessage(m)});
+const visible=()=>P.wins.slice(0,P.count).map((w,i)=>({w,i})).filter(o=>o.w);
+const fitted=w=>w.mode==='off'||(w.fit&&w.fit.mode===w.mode);
+const flat=[0,0], autoPath=w=>w.mode!=='off'&&fitted(w)?w.fit.path:flat;
+const pathOf=w=>{const a=autoPath(w);if(!w.hand)return a;return w.hand.map((h,k)=>(a[Math.min(k,a.length-1)])-h)};
+const keyOf=w=>(autoPath(w)===flat?'raw':w.mode)+(w.hand?w.hand.join():'')+cl(w);
+const cl=w=>w.clean||'soft';
+async function voice(w,sync){           // готовый звук окошка на времени опоры
+ if(sync&&!fitted(w)){
+  const v=await pcm(w.b),g=await pcm(P.guide.b),near=P.wins.filter(o=>o&&o!==w&&o.fit&&o.fit.sure>.3).map(o=>o.fit.lag).sort((a,b)=>a-b);
+  const m={voice:v.x,sr:v.sr,nominal:w.nom,key:w.b,clean:cl(w),gid:P.guide.b,hint:near.length?near[near.length>>1]:null,local:w.mode==='fit'};
+  if(wGuide!==P.guide.b){m.guide=g.x;m.gsr=g.sr;wGuide=P.guide.b}
+  const r=await job(m); w.fit={...r.fit,mode:w.mode}; if(!w.hand)warped.set(w.b,{k:keyOf(w),b:buf(r.pcm,v.sr)}); save(); draw();
+ }
+ const k=keyOf(w), c=warped.get(w.b); if(c&&c.k===k)return c.b;
+ const v=await pcm(w.b),r=await job({voice:v.x,sr:v.sr,nominal:w.nom,key:w.b,clean:cl(w),fit:{path:pathOf(w)}}),b=buf(r.pcm,v.sr); warped.set(w.b,{k,b}); return b}
+
+/* ---------- видео ---------- */
+const vids=new Map;
+async function video(w){ if(vids.has(w.b))return vids.get(w.b); const b=await get('b',w.b),v=document.createElement('video');
+ v.muted=true;v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(b);vids.set(w.b,v);
+ v.ready=(async()=>{await once(v,'loadedmetadata');if(!isFinite(v.duration)){v.currentTime=1e7;await once(v,'seeked')}v.currentTime=Math.min(.3,(isFinite(v.duration)?v.duration:1)/2);await once(v,'seeked')})().catch(()=>{});
+ return v}
+const once=(e,n,t=4000)=>new Promise((ok,no)=>{const k=setTimeout(()=>no(Error(n)),t);e.addEventListener(n,()=>{clearTimeout(k);ok()},{once:true});if(n==='loadedmetadata'&&e.readyState>0){clearTimeout(k);ok()}});
+const vtime=(w,t)=>{const u=t-w.shift/1000;return u+w.nom+DSP.lagAt(pathOf(w),u)-w.lips/1000};
+function forget(bid){raw.delete(bid);warped.delete(bid);const v=vids.get(bid);if(v){URL.revokeObjectURL(v.src);v.remove();vids.delete(bid)}return del('b',bid)}
+
+/* ---------- кадр внутри окошка ---------- */
+// запись всегда хранится целиком; crop: z — крупность, x и y — середина в долях записи (при слежении это сдвиг от лица)
+const cropOf=w=>w.crop??={z:1,x:.5,y:.5,face:false}, lim=(v,a,b)=>Math.max(a,Math.min(b,v));
+function faceAt(w,t){const a=w.track;if(!a||!a.length)return null;let l=0,h=a.length-1;if(t<=a[0][0])return a[0];if(t>=a[h][0])return a[h];while(h-l>1){const m=l+h>>1;a[m][0]<=t?l=m:h=m}const f=(t-a[l][0])/(a[h][0]-a[l][0]);return a[l].map((v,i)=>v+(a[h][i]-v)*f)}
+function srcRect(w,t,vw,vh,c,d){const o=cropOf(w),k=Math.max(c/vw,d/vh)*o.z,sw=c/k,sh=d/k,f=o.face?faceAt(w,t):null,x=f?f[1]+o.x-.5:o.x,y=f?f[2]+o.y-.5:o.y;return [lim(x*vw-sw/2,0,vw-sw),lim(y*vh-sh/2,0,vh-sh),sw,sh]}
+let CELLS=[];
+function fitVid(w,i){const v=vids.get(w.b),z=CELLS[i];if(!v||!z||!v.videoWidth)return;const [W,H]=inner(P.ratio),vw=v.videoWidth,vh=v.videoHeight,[x,y,sw,sh]=srcRect(w,v.currentTime,vw,vh,z.box[2]*W,z.box[3]*H),s=v.style;
+ const a=vw/sw*100+'%',b=vh/sh*100+'%';if(s.width!==a)s.width=a;if(s.height!==b)s.height=b;s.transform=`translate(${(-(w.mirror?vw-x-sw:x)/vw*100).toFixed(3)}%,${(-y/vh*100).toFixed(3)}%)`+(w.mirror?' scaleX(-1)':'')}
+const fitAll=()=>visible().forEach(o=>fitVid(o.w,o.i));
+/* лицо */
+let CLS=null;const fc=document.createElement('canvas'),fg=fc.getContext('2d',{willReadFrequently:true});
+function findFace(v,near){if(!CLS){const b=atob($('cascade').textContent.trim()),u=new Int8Array(b.length);for(let i=0;i<u.length;i++)u[i]=b.charCodeAt(i);CLS=pico.unpack_cascade(u)}
+ const k=240/Math.max(v.videoWidth,v.videoHeight),w=fc.width=Math.round(v.videoWidth*k),h=fc.height=Math.round(v.videoHeight*k);fg.drawImage(v,0,0,w,h);const d=fg.getImageData(0,0,w,h).data,p=new Uint8Array(w*h);for(let i=0;i<p.length;i++)p[i]=(2*d[i*4]+7*d[i*4+1]+d[i*4+2])/10;
+ const m=pico.cluster_detections(pico.run_cascade({pixels:p,nrows:h,ncols:w,ldim:w},CLS,{shiftfactor:.1,minsize:28,maxsize:240,scalefactor:1.12}),.2).filter(q=>q[3]>QMIN);if(!m.length)return null;
+ // при нескольких лицах держимся прежнего
+ const val=q=>q[3]*(near?Math.exp(-Math.hypot(q[1]/w-near[1],q[0]/h-near[2])*5):1);const q=m.reduce((a,b)=>val(b)>val(a)?b:a);return [q[1]/w,q[0]/h,q[2]/w]}
+const QMIN=10;
+// убираем выбросы и дрожание: медиана, потом плавное сглаживание в обе стороны, около секунды
+function smooth(a){if(a.length<3)return a;const med=(k,i)=>{const s=a.slice(Math.max(0,i-3),i+4).map(v=>v[k]).sort((p,q)=>p-q);return s[s.length>>1]},m=a.map((v,i)=>[v[0],med(1,i),med(2,i),med(3,i)]);
+ return m.map((v,i)=>{const o=[0,0,0];let g=0;for(let j=i;j>=0&&v[0]-m[j][0]<1.2;j--)add(j);for(let j=i+1;j<m.length&&m[j][0]-v[0]<1.2;j++)add(j);function add(j){const u=Math.exp(-(((m[j][0]-v[0])/.5)**2));g+=u;for(let k=0;k<3;k++)o[k]+=m[j][k+1]*u}return [+v[0].toFixed(2),...o.map(z=>+(z/g).toFixed(4))]})}
+// для уже записанных окошек: быстро прокручиваем запись без звука и отмечаем лицо
+async function trackFace(w,tell){const v=document.createElement('video'),url=URL.createObjectURL(await get('b',w.b)),dur=(await pcm(w.b)).x.length/raw.get(w.b).sr;v.muted=true;v.playsInline=true;v.src=url;v.style.cssText='position:fixed;width:2px;height:2px;opacity:.01;left:0;top:0;pointer-events:none';document.body.append(v);
+ const a=[];let seen=0,last=-1,near=null,over=false;try{await once(v,'loadedmetadata');v.playbackRate=3;const end=new Promise(ok=>{v.onended=ok;v.onerror=ok;let was=-1;const k=setInterval(()=>{if(over){clearInterval(k)}else if(v.currentTime===was){clearInterval(k);ok()}was=v.currentTime},4000)});
+  const step=()=>{if(over)return;const t=v.currentTime;if(t-last>=.18&&v.videoWidth){last=t;seen++;const f=findFace(v,near);if(f){near=[t,...f];a.push(near)}tell(Math.min(99,Math.round(t/dur*100)))}v.requestVideoFrameCallback?v.requestVideoFrameCallback(step):setTimeout(step,40)};
+  await v.play();step();await end}finally{over=true;v.remove();URL.revokeObjectURL(url)}
+ return a.length>=Math.max(3,seen*.1)?smooth(a):null}
+
+/* ---------- проигрывание ---------- */
+// до 0.9 звук не меняется, выше мягко скругляется: страховка, пока двигают громкость
+const KNEE=Float32Array.from({length:8193},(_,i)=>{const v=i/4096-1,a=Math.abs(v);return Math.sign(v)*(a<.9?a:.9+.08*Math.tanh((a-.9)/.08))});
+function headroom(src){const sr=src[0].b.sampleRate,n=Math.max(...src.map(s=>Math.ceil((s.d+s.b.duration)*sr))),m=new Float32Array(n);
+ for(const s of src){const x=s.b.getChannelData(0),o=Math.round(s.d*sr),g=s.w?s.w.vol/100:s.g;for(let i=Math.max(0,-o),e=Math.min(x.length,n-o);i<e;i++)m[i+o]+=x[i]*g}
+ let p=.01;for(let i=0;i<n;i++){const a=Math.abs(m[i]);if(a>p)p=a}return Math.min(2.5,.88/p)}
+let now=null, busy=false, pos=0, tick=0;
+function stop(keep){ if(!now)return; {const f=now.fade.gain,c=AC.currentTime;f.cancelScheduledValues(c);f.setTargetAtTime(0,c,.008);for(const s of now.src)try{s.onended=null;s.stop(c+.06)}catch(e){}} for(const o of now.v)o.v.pause(); if(keep)pos=Math.min(now.len,Math.max(0,T()));else pos=0; const n=now;now=null; cancelAnimationFrame(tick); paint(); n.done&&n.done()}
+const T=()=>now?AC.currentTime-now.t0:pos;
+async function play({solo=null,guide=false,duo=false,until=0,from=0,out=null,done=null,box=null}={}){
+ if(busy)return; stop(true); busy=true; paint(); const c=ac();
+ try{
+  const list=guide?[]:solo?[solo]:visible().map(o=>o.w), withG=guide||duo||(!solo&&P.gon), sync=(!solo||duo)&&list.length+(withG?1:0)>1, src=[]; let len=0,n=0;
+  const todo=sync?list.filter(w=>!fitted(w)).length:0;
+  for(const w of list){ if(sync&&!fitted(w))say(`Подгоняю голоса под опору: ${++n} из ${todo}`); const b=await voice(w,sync); src.push({w,b,g:w.vol/100,d:w.shift/1000}); len=Math.max(len,b.duration+w.shift/1000)}
+  if(withG){const g=await pcm(P.guide.b);src.push({b:buf(g.x,g.sr),g:guide||duo?1:.6,d:0});len=Math.max(len,g.x.length/g.sr)}
+  if(todo)say(report());
+  if(until)len=Math.min(len,until); if(from>=len-.2)from=0;
+  const v=[]; for(const w of list){const e=await video(w);await e.ready;v.push({v:e,w});const t=Math.max(0,vtime(w,from));if(Math.abs(e.currentTime-t)>.01){e.currentTime=t;await once(e,'seeked',3000).catch(()=>{})}}
+  // запас по громкости считаем заранее по самому громкому месту смеси, поэтому перегруза нет и давить звук не нужно
+  const pre=c.createGain(),bus=c.createWaveShaper(),fade=c.createGain();bus.curve=KNEE;pre.gain.value=headroom(src);pre.connect(bus);bus.connect(fade);fade.connect(c.destination);if(out)fade.connect(out);
+  if(c.state!=='running')await Promise.race([c.resume(),sleep(1500)]);
+  const s0=c.currentTime+.2,t0=s0-from,nodes=[],gains=new Map;
+  for(const s of src){const o=c.createBufferSource(),g=c.createGain();o.buffer=s.b;g.gain.value=s.g;if(s.w)gains.set(s.w,g);o.connect(g).connect(pre);const st=t0+s.d;if(st>=s0)o.start(st);else if(s0-st<s.b.duration)o.start(s0,s0-st);nodes.push(o)}
+  fade.gain.setValueAtTime(0,s0);fade.gain.linearRampToValueAtTime(1,s0+.015);
+  now={t0,len,src:nodes,v,solo,guide,done,duo,gains,mix:src,pre,fade}; if(!until)$('seek').max=len; if(box)box.ready&&box.ready(); loop();
+ }catch(e){say('Не получилось: '+e.message);if(done)done(e)}finally{busy=false;paint()}
+}
+function loop(){ if(!now)return; const t=T(); if(t>=now.len+.05){pos=0;return stop(false)}
+ const late=now.nolat?0:(AC.outputLatency||0);
+ for(const {v,w} of now.v){const want=vtime(w,t-late),d=want-v.currentTime;
+  if(want<0||want>=v.duration-.03){if(!v.paused)v.pause();continue}
+  if(v.paused&&!v.wait){v.wait=1;v.play().catch(()=>{}).then(()=>v.wait=0)}
+  if(Math.abs(d)>.3&&!v.seeking)v.currentTime=want+.05;else{const r=Math.abs(d)<.012?1:Math.max(.8,Math.min(1.25,1+d*1.5));if(Math.abs(v.playbackRate-r)>.01)v.playbackRate=r}}
+
+ for(const {v,w} of now.v)if(w.crop&&w.crop.face)fitVid(w,P.wins.indexOf(w));if($('win').open)cropView();
+ if(!now.drag)$('seek').value=Math.max(0,t);$('time').textContent=mmss(Math.max(0,t)); if(now.each)now.each(); tick=requestAnimationFrame(loop)}
+function report(){const v=visible().map(o=>o.w).filter(w=>w.mode!=='off'&&w.fit);if(!v.length)return'';const a=v.map(w=>Math.round(w.fit.lag*1000)),lo=Math.min(...a),hi=Math.max(...a),bad=v.filter(w=>w.fit.sure<.2).length;
+ return `Готово. Убрал задержку ${lo===hi?lo:lo+'–'+hi} мс.`+(bad?' В одном из окошек ритм с опорой совпал слабо: проверь на слух.':'')}
+
+/* ---------- экран ---------- */
+function paint(){ const any=visible().length; $('play').disabled=busy||(!any&&!now); $('play').textContent=busy?'Готовлю…':now?'Стоп':'Слушать'; $('export').disabled=busy||!any; $('gplay').textContent=now&&now.guide?'Стоп':'Слушать опору'; $('wduo').textContent=busy?'Готовлю…':now&&now.duo?'Стоп':'Проверить с опорой';$('wsolo').textContent=now&&now.solo&&!now.duo?'Стоп':'Слушать одно'; if(!now){$('seek').value=pos;$('time').textContent=mmss(pos)} }
+function pick(id,list,on,f){$(id).textContent='';for(const [v,t,a] of list){const b=document.createElement('button');b.textContent=t;if(a)b.setAttribute('aria-label',a);b.setAttribute('aria-pressed',v===on);b.onclick=()=>{stop(true);f(v);save();draw()};$(id).append(b)}}
+function draw(){
+ $('proj').textContent=P.name; const st=$('inner'); st.textContent='';$('stage').style.setProperty('--r',RATIO[P.ratio][0]/RATIO[P.ratio][1]);
+ const sh=cells(P.lay,P.ratio,P.count);sh.forEach((z0,i)=>{const r=z0.box,w=P.wins[i],b=document.createElement('button');b.className='cell';b.id='c'+i;b.style.cssText=`left:${r[0]*100}%;top:${r[1]*100}%;width:${r[2]*100}%;height:${r[3]*100}%;background:${COL[i]}`;
+  const t=document.createElement('span');t.className='tag';
+  if(w){b.setAttribute('aria-label','Окошко '+(i+1)+', настроить');video(w).then(async v=>{b.prepend(v);fitVid(w,i);await v.ready;fitVid(w,i)});const f=w.fit&&w.mode!=='off'?Math.round(w.fit.lag*1000)+' мс убрано':'';t.textContent=f;t.hidden=!f||P.count>6}
+  else{b.innerHTML=face(i);t.textContent=P.guide?'Записать':'Окошко '+(i+1);if(P.guide)t.classList.add('hot');t.hidden=P.count>6}
+  const z=document.createElement('span');z.className='big';z.textContent=i+1;z.style.fontSize=`min(${r[2]*70}cqw,${r[3]*62}cqh)`;z.setAttribute('aria-hidden','true');if(!w)z.style.opacity=.6;b.append(z,t);if(z0.poly){b.classList.add('pet');z.style.fontSize=z0.size*45+'cqh';t.style.top=`calc(50% + ${z0.size*24}cqh)`}b.onclick=e=>tap(e.detail?under(e,i):i);st.append(b)});
+ place();framePanel();
+ mixer();
+ const g=P.guide; $('ginfo').textContent=g?mmss(g.dur):'';$('ghelp').hidden=!!g;$('gplay').hidden=!g;$('gonl').hidden=!g;$('gon').checked=P.gon;$('gwave').hidden=!g;$('grec').className=g?'':'main';$('grec').textContent=g?'Перезаписать':'Записать опору';
+ if(g)strip($('gwave'),[[g.wave,'#ffcb3d']]);
+ pick('ratios',[['1:1','Квадрат'],['9:16','Высокий'],['16:9','Широкий']],P.ratio,q=>{P.ratio=q;if(!P.own||!lays(P.count,q).includes(P.lay)){P.lay=auto(P.count,q);P.own=false}});
+ pick('counts',[2,3,4,5,6,7,8,9].map(n=>[n,n]),P.count,n=>{if(n===P.count)return;const lost=P.wins.slice(n,P.count).filter(Boolean).length;P.count=n;P.lay=auto(n,P.ratio);P.own=false;say(lost?'Лишние окошки спрятаны, записи целы: верни число, и они появятся.':'')});
+ const [rw,rh]=RATIO[P.ratio],k=44/Math.max(rw,rh);pick('lays',lays(P.count,P.ratio).map((l,i)=>[l,'',`Вариант ${i+1}`]),P.lay,l=>{P.lay=l;P.own=true});
+ [...$('lays').children].forEach((b,i)=>{const e=document.createElement('i');e.style.cssText=`width:${rw*k}px;height:${rh*k}px`;const S=shapes(lays(P.count,P.ratio)[i],P.ratio,P.count);if(S[0].poly)e.innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" style="display:block">${S.map(z=>`<polygon points="${pts(z.poly.map(v=>[v[0]*100,v[1]*100]))}"/>`).join('')}</svg>`;else for(const {box:q} of S){const u=document.createElement('u');u.style.cssText=`left:${q[0]*100}%;top:${q[1]*100}%;width:${q[2]*100}%;height:${q[3]*100}%`;e.append(u)}b.append(e)});
+ paint()}
+const tap=i=>P.wins[i]?openWin(i):P.guide?openRec(i):say('Сначала нужна опора: дорожка, под которую будешь петь.');
+// при наплыве окошки перекрываются, поэтому нажатие относим к тому, чья это часть кадра
+function under(e,i){const q=$('inner').getBoundingClientRect(),x=(e.clientX-q.x)/q.width,y=(e.clientY-q.y)/q.height;const k=shapes(P.lay,P.ratio,P.count).findIndex(z=>{const [a,b,c,d]=z.box,p=z.poly||[[a,b],[a+c,b],[a+c,b+d],[a,b+d]];let o=false;for(let n=0,m=p.length-1;n<p.length;m=n++)if(p[n][1]>y!==p[m][1]>y&&x<(p[m][0]-p[n][0])*(y-p[n][1])/(p[m][1]-p[n][1])+p[n][0])o=!o;return o});return k<0?i:k}
+function place(){art();const S=cells(P.lay,P.ratio,P.count),M=P.fr.l.w<0?masks():null;CELLS=S;fitAll();S.forEach((z,i)=>{const b=$('c'+i);if(!b)return;const r=z.box,q=b.style;q.left=r[0]*100+'%';q.top=r[1]*100+'%';q.width=r[2]*100+'%';q.height=r[3]*100+'%';
+ q.clipPath=z.poly&&!M?'polygon('+inBox(z).map(v=>v[0].toFixed(2)+'% '+v[1].toFixed(2)+'%').join()+')':'';q.maskImage=M?`url(${M[i].url})`:'';q.maskSize='100% 100%';q.mixBlendMode=M?'plus-lighter':'';if(!z.poly){b.classList.toggle('pet',!!M);b.querySelector('.tag').style.top=M?`calc(50% + min(${r[2]*32}cqw,${r[3]*28}cqh))`:''}})}
+function art(){const [W,H]=RATIO[P.ratio],[w,h]=inner(P.ratio),{o,l}=P.fr;$('inner').style.cssText=`left:${o.w/W*100}%;top:${o.w/H*100}%;width:${w/W*100}%;height:${h/H*100}%`;$('stage').style.background=o.c;
+ $('art').setAttribute('viewBox',`0 0 ${W} ${H}`);$('art').innerHTML=l.w>0?`<svg x="${o.w}" y="${o.w}" width="${w}" height="${h}" overflow="hidden"><path d="${lines(shapes(P.lay,P.ratio,P.count),w,h)}" fill="none" stroke="${l.c}" stroke-width="${l.w}" stroke-linecap="round"/></svg>`:''}
+const INKS=[['#2c0912','Бордовый'],['#000000','Чёрный'],['#ffffff','Белый'],['#ffcb3d','Жёлтый'],['#2fb8a6','Бирюзовый']];
+const fw=(k,v)=>v>0?v:v<0?'наплыв '+-v:'нет';
+function framePanel(){$('fhint').textContent=P.fr.l.w<0?'Соседние видео заходят друг на друга и плавно переходят одно в другое.':'Сдвинь левее нуля, и видео будут плавно переходить друг в друга.';$('fcl').hidden=P.fr.l.w<=0;$('fco').hidden=!P.fr.o.w;for(const k of ['l','o']){const f=P.fr[k];$('fw'+k).value=f.w;$('fv'+k).textContent=fw(k,f.w);const box=$('fc'+k);box.querySelectorAll('button').forEach(b=>b.remove());
+ INKS.slice().reverse().forEach(([c,n])=>{const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label',n);b.setAttribute('aria-pressed',c===f.c);b.onclick=()=>{f.c=c;ink()};box.prepend(b)});
+ const own=!INKS.some(v=>v[0]===f.c);$('fi'+k).value=f.c;$('fi'+k).parentNode.dataset.on=own?1:''}}
+let fwait=0;
+const ink=()=>{save();art();framePanel()};
+for(const k of ['l','o']){$('fw'+k).oninput=e=>{P.fr[k].w=+e.target.value;const v=P.fr[k].w;if(k==='l'&&Math.abs(v)<3)P.fr.l.w=0;$('fv'+k).textContent=fw(k,P.fr[k].w);art();clearTimeout(fwait);fwait=setTimeout(place,60)};$('fw'+k).onchange=()=>{save();clearTimeout(fwait);place();framePanel()};$('fi'+k).oninput=e=>{P.fr[k].c=e.target.value;art()};$('fi'+k).onchange=ink}
+function mixer(){const v=visible(),same=v.length&&v.every(o=>cl(o.w)===cl(v[0].w))?cl(v[0].w):'';pick('cleans',[['off','Выключена'],['soft','Мягкая'],['hard','Сильная']],same,q=>{P.clean=q;for(const w of P.wins)if(w)w.clean=q;say(q==='off'?'Чистка выключена, звук как записан.':'Чистка применится, когда нажмёшь «Слушать».')});$('mix').hidden=!v.length;$('level').hidden=v.length<2;const box=$('rows');box.textContent='';for(const {w,i} of v){const l=document.createElement('label'),n=document.createElement('b'),q=document.createElement('input'),o=document.createElement('span');n.textContent=i+1;n.style.background=COL[i];Object.assign(q,{type:'range',min:0,max:300,step:5,id:'v'+i});q.value=w.vol;q.setAttribute('aria-label','Громкость окошка '+(i+1));o.textContent=w.vol+'%';q.oninput=()=>{w.vol=+q.value;o.textContent=w.vol+'%';gain(w)};q.onchange=()=>{save();relevel()};l.append(n,q,o);box.append(l)}}
+const relevel=()=>{if(now)now.pre.gain.setTargetAtTime(headroom(now.mix),AC.currentTime,.08)};
+const gain=w=>{const g=now&&now.gains.get(w);if(g)g.gain.setTargetAtTime(w.vol/100,AC.currentTime,.03)};
+// громкость на слух: низкий гул ухо слышит слабее, поэтому низ в замере приглушён, паузы не считаются
+async function loud(w){const v=await pcm(w.b),n=v.x.length,o=new OfflineAudioContext(1,n,v.sr),s=o.createBufferSource(),a=o.createBiquadFilter(),b=o.createBiquadFilter();s.buffer=buf(v.x,v.sr);a.type='highpass';a.frequency.value=180;a.Q.value=.5;b.type='highshelf';b.frequency.value=1600;b.gain.value=4;s.connect(a).connect(b).connect(o.destination);s.start();
+ const x=(await o.startRendering()).getChannelData(0),k=Math.floor(v.sr*.4),e=[];for(let i=0;i+k<=n;i+=k){let q=0;for(let j=0;j<k;j++)q+=x[i+j]*x[i+j];e.push(q/k)}const top=Math.max(...e,1e-12),on=e.filter(q=>q>top/300);return Math.sqrt(on.reduce((p,q)=>p+q,0)/(on.length||1))}
+$('level').onclick=async()=>{const b=$('level');b.disabled=true;try{const v=visible(),L=[];for(const o of v)L.push(await loud(o.w));const m=Math.exp(L.reduce((p,q)=>p+Math.log(q+1e-9),0)/L.length);let k=1;const want=L.map(l=>m/(l+1e-9)),hi=Math.max(...want);if(hi>3)k=3/hi;v.forEach((o,i)=>{o.w.vol=Math.max(10,Math.min(300,Math.round(want[i]*k*20)*5));gain(o.w)});await save();relevel();mixer();say('Громкость выровнена. Дальше можно подправить на слух.')}catch(e){say('Не получилось: '+e.message)}b.disabled=false};
+function wave(x,sr,from=0,dur=x.length/sr,n=300){const o=[],k=dur*sr/n;for(let i=0;i<n;i++){let m=0;const a=Math.floor(from*sr+i*k);for(let j=0;j<k;j+=7)m=Math.max(m,Math.abs(x[a+j]||0));o.push(+m.toFixed(3))}return o}
+function strip(c,rows){const w=c.width=Math.max(200,c.clientWidth*devicePixelRatio),h=c.height=c.clientHeight*devicePixelRatio||112,g=c.getContext('2d'),H=h/rows.length;rows.forEach(([a,col],r)=>{const m=Math.max(.01,...a);g.fillStyle=col;a.forEach((v,i)=>{const y=Math.max(1,v/m*H*.45);g.fillRect(i*w/a.length,r*H+H/2-y,Math.max(1,w/a.length*.65),y*2)})})}
+const ask=t=>new Promise(r=>{$('askt').textContent=t;const d=$('ask');d.showModal();const f=v=>{d.onclose=null;d.close();r(v)};$('asky').onclick=()=>f(true);$('askn').onclick=()=>f(false);d.onclose=()=>r(false)});
+
+/* ---------- запись ---------- */
+let R=null;
+async function openRec(i){ stop(); ac(); R={i,guide:i<0}; $('rec').showModal();$('num').textContent='';$('live').hidden=true;$('ragain').hidden=true;$('rgo').hidden=false;$('rgo').disabled=true;$('rgo').textContent='Начать запись';$('preview').hidden=R.guide;$('rbig').textContent=R.guide?'':i+1;$('rbig').style.fontSize='min(45cqw,45cqh)';
+ $('cam').querySelector('svg')?.remove(); if(R.guide)$('shot').insertAdjacentHTML('afterbegin',face(0));else{const S=cells(P.lay,P.ratio,P.count)[i],q=S.box,[w,h]=inner(P.ratio);if(S.poly)$('preview').insertAdjacentHTML('afterend',`<svg class="mask" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path fill-rule="evenodd" d="M0 0H100V100H0ZM${pts(inBox(S)).replace(/ /g,'L')}Z" fill="#160408" fill-opacity=".8"/><polygon points="${pts(inBox(S))}"/></svg>`);$('shot').dataset.p=S.poly?1:'';$('shot').style.setProperty('--a',q[2]*w/(q[3]*h))}$('shot').className=R.guide?'free':'';
+ $('rmsg').textContent='Открываю '+(R.guide?'микрофон':'камеру и микрофон')+'…'; await openStream(null)}
+async function openStream(id){ const r=R; closeStream(); let want=id; try{want=want||localStorage.mic}catch(e){}
+ const get=async d=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,...(d?{deviceId:{ideal:d}}:{})},video:r.guide?false:{facingMode:'user',width:{ideal:640},height:{ideal:640},frameRate:{ideal:30}}});
+ try{ let s=await get(want); if(R!==r){s.getTracks().forEach(t=>t.stop());return}
+  const m=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'), bt=m.find(d=>/bluetooth|блютус/i.test(d.label)); let cur=s.getAudioTracks()[0].getSettings().deviceId;
+  if(!want&&bt&&bt.deviceId!==cur){s.getTracks().forEach(t=>t.stop());s=await get(bt.deviceId);cur=s.getAudioTracks()[0].getSettings().deviceId}
+  if(R!==r){s.getTracks().forEach(t=>t.stop());return}
+  r.s=s;$('mic').innerHTML='';m.forEach((d,k)=>{const o=new Option(d.label||'Микрофон '+(k+1),d.deviceId);o.selected=d.deviceId===cur;$('mic').append(o)});$('micl').hidden=m.length<2;
+  if(!r.guide)$('preview').srcObject=s; const a=ac().createAnalyser();a.fftSize=1024;r.node=AC.createMediaStreamSource(s);r.node.connect(a);const d=new Float32Array(1024);
+  r.meter=setInterval(()=>{a.getFloatTimeDomainData(d);let p=0;for(const v of d)p=Math.max(p,Math.abs(v));$('lvl').firstChild.style.width=Math.min(100,p*110)+'%'; if(r.t1!=null)$('live').textContent='● '+mmss(Math.max(0,AC.currentTime-r.t1))},60);
+  $('rmsg').textContent=r.guide?'Спой или наиграй то, под что будешь записывать окошки.':'Надень наушники. После отсчёта зазвучит опора. В рамке ровно то, что будет в окошке. Промахнулся со вступлением: жми «Заново».';$('rgo').disabled=false;
+ }catch(e){ if(R!==r)return; $('rmsg').textContent=e.name==='NotFoundError'?'Не вижу '+(r.guide?'микрофона.':'камеры или микрофона.'):'Доступа нет. Если ты только что разрешил, закрой это окно и попробуй ещё раз. Внутри приложения Claude запись не работает: открой страницу в Chrome.'}}
+function closeStream(){ if(!R||!R.s)return;clearInterval(R.look); clearInterval(R.meter);R.node.disconnect();R.s.getTracks().forEach(t=>t.stop());R.s=null;$('preview').srcObject=null}
+const mimeOf=v=>(v?['video/webm;codecs=vp8,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/mp4']).find(m=>MediaRecorder.isTypeSupported(m))||'';
+async function go(){ const r=R,n=r.n=(r.n||0)+1; $('rgo').disabled=true;$('mic').disabled=true;$('ragain').hidden=true;
+ try{const g=r.guide?null:await pcm(P.guide.b);
+ for(const k of [3,2,1]){$('num').textContent=k;$('rbig').hidden=true;await sleep(800);if(R!==r||r.n!==n)return}$('num').textContent='';$('rbig').hidden=false;
+ const ch=[],m=r.m=new MediaRecorder(r.s,{mimeType:mimeOf(!r.guide),videoBitsPerSecond:1800000,audioBitsPerSecond:160000});let t1=0,nom=0;r.keep=true;
+ m.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ m.onstop=async()=>{ r.src&&(r.src.onended=null,r.src.stop());r.src=null;r.t1=null;$('live').hidden=true; if(!r.keep||R!==r)return; $('rmsg').textContent='Сохраняю…';$('rgo').disabled=true;await keep(r,new Blob(ch,{type:m.mimeType}),nom)};
+ m.onstart=()=>{t1=r.t1=AC.currentTime;$('live').hidden=false; if(g){const s=r.src=AC.createBufferSource(),at=t1+.15;s.buffer=buf(g.x,g.sr);s.connect(AC.destination);s.start(at);nom=.15;s.onended=()=>setTimeout(()=>{if(r.m===m&&m.state==='recording')m.stop()},1300)}};
+ setTimeout(()=>{if(R===r&&r.m===m&&!t1&&m.state==='recording'){drop();$('rmsg').textContent='Микрофон не отдаёт звук. Выбери другой в списке или переподключи наушники.';$('rgo').textContent='Начать запись';$('mic').disabled=false;$('ragain').hidden=true}},5000); if(!r.guide){r.track=[];r.seen=0;clearInterval(r.look);r.look=setInterval(()=>{if(r.t1==null||m.state!=='recording')return;const v=$('preview');if(!v.videoWidth)return;r.seen++;const f=findFace(v,r.track[r.track.length-1]);if(f)r.track.push([AC.currentTime-r.t1,...f])},250)}
+ m.start();$('rgo').textContent='Закончить';$('rgo').disabled=false;$('ragain').hidden=false;
+ }catch(e){$('rmsg').textContent='Запись не пошла: '+e.message;$('rgo').disabled=false;$('rgo').textContent='Начать запись'}}
+function drop(){ if(R&&R.m&&R.m.state==='recording'){R.keep=false;R.m.stop()} if(R&&R.src){R.src.onended=null;try{R.src.stop()}catch(e){}R.src=null}}
+async function keep(r,blob,nom){ const id=uid(); await put('b',id,blob);
+ try{const a=await pcm(id); if(r.guide)await setGuide(id,a);else{const old=P.wins[r.i];if(old)forget(old.b);P.wins[r.i]={b:id,nom,vol:old?old.vol:100,shift:0,lips:old?old.lips:0,mode:old?old.mode:'fit',clean:old?cl(old):P.clean||'soft',hand:null,mirror:old?old.mirror:true,fit:null,crop:{z:1,x:.5,y:.5,face:false},track:r.track&&r.track.length>=Math.max(3,r.seen*.3)?smooth(r.track):null};
+  let p=0;for(const v of a.x)p=Math.max(p,Math.abs(v));say(p<.01?'В записи почти тишина. Проверь, тот ли выбран микрофон.':'Окошко '+(r.i+1)+' записано.')}
+  await save();
+ }catch(e){del('b',id);say('Запись не прочиталась: '+e.message)} closeRec();draw()}
+async function setGuide(id,a){ if(P.guide)forget(P.guide.b); for(const w of P.wins)if(w)forget(w.b); P.wins=Array(9).fill(null); P.guide={b:id,dur:a.x.length/a.sr,wave:wave(a.x,a.sr)}; say('Опора готова. Нажми на окошко и пой.')}
+function closeRec(){$('rbig').hidden=false;drop();closeStream();R=null;$('mic').disabled=false;$('lvl').firstChild.style.width=0;if($('rec').open)$('rec').close()}
+$('rgo').onclick=()=>R.m&&R.m.state==='recording'?R.m.stop():go(); $('ragain').onclick=()=>{drop();go()}; $('rclose').onclick=closeRec; $('rec').oncancel=e=>{e.preventDefault();closeRec()};
+$('mic').onchange=e=>{try{localStorage.mic=e.target.value}catch(x){}$('rgo').disabled=true;openStream(e.target.value)};
+const wipeOK=()=>P.wins.some(Boolean)?ask('Новая опора означает новый проект: все записанные окошки этого проекта удалятся. Продолжить?'):Promise.resolve(true);
+$('grec').onclick=async()=>{if(await wipeOK())openRec(-1)};
+$('gfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!await wipeOK())return;stop();say('Читаю файл…');const id=uid();await put('b',id,f);try{await setGuide(id,await pcm(id));await save();draw()}catch(x){del('b',id);say('Этот файл браузер не смог прочитать как звук.')}};
+$('gplay').onclick=()=>now&&now.guide?stop():play({guide:true}); $('gon').onchange=e=>{P.gon=e.target.checked;save();if(now&&!now.guide&&!now.solo)play({from:T()})};
+$('play').onclick=()=>now?stop(true):play({from:pos});
+$('seek').oninput=()=>{if(now)now.drag=1;else pos=+$('seek').value;$('time').textContent=mmss(+$('seek').value)}; $('seek').onchange=()=>{pos=+$('seek').value;if(now){const o={solo:now.solo,guide:now.guide,from:pos};play(o)}};
+
+/* ---------- настройки окошка ---------- */
+let cur=0; const CW=()=>P.wins[cur];
+function openWin(i){ cur=i; $('win').showModal(); $('win').scrollTop=0; showWin();showCrop() }
+async function showCrop(){const w=CW();if(!w)return;const o=cropOf(w);$('cz').value=o.z;$('czv').textContent=o.z.toFixed(1)+'×';$('cface').checked=o.face;$('creset').hidden=o.z===1&&o.x===.5&&o.y===.5&&!o.face;const v=await video(w);await v.ready;if(w===CW()){cropView();fitVid(w,cur)}}
+function cropView(){const w=CW(),v=w&&vids.get(w.b),z=CELLS[cur],c=$('crop');if(!v||!z||!v.videoWidth)return;const [W,H]=inner(P.ratio),a=z.box[2]*W/(z.box[3]*H),room=c.parentNode.clientWidth-36,cw=Math.min(room,innerHeight*.42*a),h=cw/a,u=Math.min(2,devicePixelRatio);
+ if(c.width!==Math.round(cw*u)||c.height!==Math.round(h*u)){c.width=Math.round(cw*u);c.height=Math.round(h*u);c.style.width=cw+'px';c.style.height=h+'px'}
+ const g=c.getContext('2d'),X=c.width,Y=c.height;g.setTransform(w.mirror?-1:1,0,0,1,w.mirror?X:0,0);g.drawImage(v,...srcRect(w,v.currentTime,v.videoWidth,v.videoHeight,X,Y),0,0,X,Y);g.setTransform(1,0,0,1,0,0);
+ if(z.poly){const p=inBox(z).map(q=>[q[0]*X/100,q[1]*Y/100]);const d=new Path2D();p.forEach((q,i)=>d[i?'lineTo':'moveTo'](...q));d.closePath();const f=new Path2D(d);f.rect(0,0,X,Y);g.fillStyle='#160408cc';g.fill(f,'evenodd');g.strokeStyle='#ffcb3d';g.lineWidth=2*u;g.stroke(d)}}
+// двигаем так, чтобы картинка шла за пальцем, и не копим запас за краем
+function pan(dx,dy){const w=CW(),v=vids.get(w.b),c=$('crop'),o=cropOf(w),vw=v.videoWidth,vh=v.videoHeight,q=()=>srcRect(w,v.currentTime,vw,vh,c.width,c.height),[x,y,sw,sh]=q(),k=sw/c.clientWidth;const f=o.face?faceAt(w,v.currentTime):null,cx=lim((x+sw/2-(w.mirror?-dx:dx)*k)/vw,sw/2/vw,1-sw/2/vw),cy=lim((y+sh/2-dy*k)/vh,sh/2/vh,1-sh/2/vh);o.x=f?cx-f[1]+.5:cx;o.y=f?cy-f[2]+.5:cy;cropView();fitVid(w,cur)}
+const zoom1=z=>{const o=cropOf(CW());o.z=lim(z,1,4);$('cz').value=o.z;$('czv').textContent=o.z.toFixed(1)+'×';cropView();fitVid(CW(),cur)};
+{const c=$('crop'),t=new Map;let gap=0;const dist=()=>{const [a,b]=[...t.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);t.set(e.pointerId,[e.clientX,e.clientY]);if(t.size===2)gap=dist()};
+ c.onpointermove=e=>{const a=t.get(e.pointerId);if(!a)return;const dx=e.clientX-a[0],dy=e.clientY-a[1];t.set(e.pointerId,[e.clientX,e.clientY]);if(t.size===2){const d=dist();if(gap>0)zoom1(cropOf(CW()).z*d/gap);gap=d;pan(dx/2,dy/2)}else pan(dx,dy)};
+ c.onpointerup=c.onpointercancel=e=>{if(t.delete(e.pointerId)&&CW()){save();showCrop()}};}
+$('cz').oninput=e=>zoom1(+e.target.value);$('cz').onchange=()=>{save();showCrop()};
+$('creset').onclick=()=>{CW().crop=null;delete CW().crop;save();showCrop()};
+$('cface').onchange=async e=>{const w=CW(),o=cropOf(w);if(!e.target.checked){const v=vids.get(w.b),f=faceAt(w,v?v.currentTime:0);if(f){o.x=lim(f[1]+o.x-.5,0,1);o.y=lim(f[2]+o.y-.5,0,1)}o.face=false;save();return showCrop()}
+ if(!w.track){const b=e.target;b.disabled=true;stop(true);try{w.track=await trackFace(w,p=>{$('cfl').textContent='Ищу лицо в записи: '+p+'%'})}catch(x){w.track=null}b.disabled=false;$('cfl').textContent='Следить за лицом';if(!w.track){b.checked=false;$('chint').textContent='Лицо в этой записи не нашлось: может, темно или сильный поворот. Подвинь картинку вручную.';return}}
+ o.face=true;o.x=o.y=.5;if(o.z<1.3)o.z=1.3;save();if(w===CW())showCrop();else fitAll()};
+async function showWin(){ const w=CW(); if(!w)return; $('wt').textContent='Окошко '+(cur+1);$('wmode').value=w.mode;$('wclean').value=cl(w);$('wshift').value=w.shift;$('wsv').textContent=ms(w.shift);$('wlips').value=w.lips;$('wlv').textContent=ms(w.lips);$('wvol').value=w.vol;$('wvv').textContent=w.vol+'%';$('wmir').checked=w.mirror;
+ const f=w.mode!=='off'&&fitted(w)&&w.fit; if(f){const d=(Math.max(...f.path)-Math.min(...f.path))*1000;$('wfit').textContent=`Программа убрала ${Math.round(f.lag*1000)} мс`+(d>=10?`, по ходу песни задержка гуляла на ${Math.round(d)} мс.`:', по ходу песни задержка ровная.')+(f.sure<.2?' Ритм совпал слабо: проверь на слух.':'')}
+ else $('wfit').textContent=w.mode==='off'?'Подгонка выключена.':'Подгонки ещё не было. Нажми «Проверить с опорой».';
+ $('wswap').innerHTML='<option value="">Оставить здесь</option>'+Array.from({length:P.count},(_,i)=>i===cur?'':`<option value="${i}">С окошком ${i+1}</option>`).join('');
+ $('wpos').max=Math.max(0,P.guide.dur-1).toFixed(2);$('wpos').value=w.at??firstNote(w);$('wundo').hidden=!w.hand;
+ const n=w.hand?w.hand.filter(Boolean).length:0;$('whand').textContent=n?'Твои правки сохранены. Одно нажатие двигает на 20 мс.':'«Раньше» и «Позже» двигают только отмеченное место, по 20 мс за нажатие. Соседние секунды подтянутся плавно.';
+ try{await pcm(w.b);await pcm(P.guide.b);if(w===CW())zoom()}catch(e){}}
+const firstNote=w=>{const i=P.guide.wave.findIndex(v=>v>.1*Math.max(...P.guide.wave));return w.at=Math.max(0,i)/P.guide.wave.length*P.guide.dur+1};
+// 6 секунд вокруг выбранного места
+function zoom(){const w=CW(),v=raw.get(w.b),g=raw.get(P.guide.b);if(!v||!g||!$('win').open)return;const c=$('fitc'),X=c.width=Math.max(300,c.clientWidth*devicePixelRatio),Y=c.height=170*devicePixelRatio,q=c.getContext('2d'),t=now&&now.duo?T():w.at,a=t-3,n=150,u=devicePixelRatio;
+ const peak=(o,f)=>{const r=[];for(let i=0;i<n;i++){const s=f(a+i*6/n),b=Math.floor(s*o.sr),L=Math.floor(6/n*o.sr);let m=0;for(let j=0;j<L;j+=5)m=Math.max(m,Math.abs(o.x[b+j]||0));r.push(m)}return r};
+ const bars=(r,y,h,col,m,al)=>{q.globalAlpha=al;q.fillStyle=col;r.forEach((k,i)=>{const z=Math.max(u,k/m*h);q.fillRect(i*X/n,y-z,X/n*.65,z*2)});q.globalAlpha=1};
+ const G=P.guide.mx??=Math.max(...P.guide.wave)||1; if(!v.mx){v.mx=.01;for(let i=0;i<v.x.length;i+=9)v.mx=Math.max(v.mx,Math.abs(v.x[i]))}
+ q.fillStyle='#7a3343';q.fillRect(X/2-u*22*X/u/360,0,u*44*X/u/360,Y);
+ bars(peak(g,s=>s),Y*.2,Y*.17,'#ffcb3d',G,1);bars(peak(v,s=>s+w.nom),Y*.6,Y*.18,'#fff1ee',v.mx,.3);bars(peak(v,s=>vtime(w,s)+w.lips/1000),Y*.6,Y*.18,COL[cur],v.mx,1);
+ q.font=600+' '+12*u+'px "Golos Text",sans-serif';q.textAlign='center';for(let k=Math.ceil(a);k<=a+6;k++){if(k<0||k>P.guide.dur)continue;const x=(k-a)/6*X;q.fillStyle=w.hand&&w.hand[k]?'#ffcb3d':'#e9bdb8';const m=Math.round((k-(vtime(w,k)+w.lips/1000-w.nom))*1000);if(x>18*u&&x<X-18*u)q.fillText(m,x,Y-8*u)}
+ $('wpv').textContent=mmss(t)}
+function nudge(d){const w=CW(),K=Math.ceil(P.guide.dur)+2;w.hand=w.hand&&w.hand.length===K?w.hand:Array(K).fill(0);const t=w.at;for(let k=0;k<K;k++){const z=Math.max(0,1-Math.max(0,Math.abs(k-t)-.75)/1.5);if(z)w.hand[k]=+(Math.max(-.4,Math.min(.4,w.hand[k]+d*z))).toFixed(4)}if(!w.hand.some(Boolean))w.hand=null;stop();save();showWin()}
+$('wl').onclick=()=>nudge(-.02);$('wr').onclick=()=>nudge(.02);$('wundo').onclick=()=>{CW().hand=null;stop();save();showWin()};
+$('wpos').oninput=e=>{if(now)stop();CW().at=+e.target.value;zoom()};
+$('wduo').onclick=async()=>{if(now){stop();return}const w=CW();await play({solo:w,duo:true,from:Math.max(0,w.at-2.5),until:Math.min(P.guide.dur,w.at+3)});if(now){now.each=zoom;now.done=()=>{pos=0;paint();showWin()}}};
+const again=()=>{if(now&&!now.guide&&!now.duo)play({solo:now.solo,from:T()})};
+$('wsolo').onclick=()=>{const s=now&&now.solo;stop();if(!s)play({solo:CW()})};
+$('wredo').onclick=()=>{$('win').close();openRec(cur)}; $('wclose').onclick=()=>$('win').close(); $('win').onclose=()=>{if(now&&now.solo)stop();draw()};
+$('wclean').onchange=e=>{CW().clean=e.target.value;save();again()};
+$('wmode').onchange=e=>{CW().mode=e.target.value;CW().fit=null;warped.delete(CW().b);save();showWin();again()};
+for(const [id,k,lab] of [['wshift','shift','wsv'],['wlips','lips','wlv'],['wvol','vol','wvv']]){$(id).oninput=e=>{CW()[k]=+e.target.value;if(k==='vol')gain(CW());$(lab).textContent=k==='vol'?e.target.value+'%':ms(+e.target.value)};$(id).onchange=()=>{save();if(k==='vol')return relevel();showWin();again()}}
+$('wmir').onchange=e=>{CW().mirror=e.target.checked;save();showCrop()};
+$('wswap').onchange=e=>{if(e.target.value==='')return;const j=+e.target.value;[P.wins[cur],P.wins[j]]=[P.wins[j],P.wins[cur]];save();$('win').close()};
+$('wdel').onclick=async()=>{if(!await ask('Удалить запись в этом окошке?'))return;stop();const w=CW();P.wins[cur]=null;await forget(w.b);await save();$('win').close()};
+
+/* ---------- проекты ---------- */
+$('proj').onclick=async()=>{$('prj').showModal();$('pname').value=P.name;const l=$('plist');l.textContent='';for(const p of (await allP()).sort((a,b)=>b.at-a.at)){if(p.id===P.id)continue;const d=document.createElement('div');d.className='row';d.style.flexWrap='nowrap';const b=document.createElement('button');b.className='grow';b.textContent=p.name;b.onclick=()=>use(p);const x=document.createElement('button');x.textContent='Удалить';x.style.width='auto';
+  x.onclick=async()=>{if(!await ask('Удалить проект «'+p.name+'» со всеми записями?'))return;for(const k of [p.guide,...p.wins])if(k)await forget(k.b);await del('p',p.id);d.remove()};d.append(b,x);l.append(d)}};
+function use(p){stop();pos=0;raw.clear();warped.clear();for(const v of vids.values())URL.revokeObjectURL(v.src);vids.clear();P=norm(p);try{localStorage.pid=p.id}catch(e){}say('');draw();if($('prj').open)$('prj').close()}
+$('pname').onchange=e=>{P.name=e.target.value.trim()||'Без названия';save();$('proj').textContent=P.name}; $('pclose').onclick=()=>$('prj').close(); $('pnew').onclick=()=>{const p=blank();put('p',p.id,p);use(p)};
+
+/* ---------- готовое видео ---------- */
+let X=null;
+$('export').onclick=async()=>{ if(!visible().length)return; stop(); const x=X={};$('exp').showModal();$('et').textContent='Собираю видео';$('emsg').textContent='Готовлю звук…';$('esave').hidden=true;$('eclose').textContent='Отмена';
+ const cv=$('out'),g=cv.getContext('2d'),dest=ac().createMediaStreamDestination(),list=visible(),imgs={};
+ for(let i=0;i<P.count;i++)if(!P.wins[i]){const im=new Image;im.src='data:image/svg+xml,'+encodeURIComponent(face(i).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" '));await im.decode().catch(()=>{});imgs[i]=im}
+ const [EW,EH]=RATIO[P.ratio];cv.width=EW;cv.height=EH;cv.style.cssText=`display:block;margin:auto;width:min(100%,${(EW/EH*55).toFixed(1)}vh);border-radius:12px;background:#160408`;
+ const S=cells(P.lay,P.ratio,P.count),M=P.fr.l.w<0?masks():null,[IW,IH]=inner(P.ratio),fo=P.fr.o,fl=P.fr.l,net=new Path2D(lines(S,IW,IH)),put1=(s,w,h,z,mir,win)=>{const r=z.box,[a,b,c,d]=[r[0]*IW,r[1]*IH,r[2]*IW,r[3]*IH],k=Math.max(c/w,d/h),src=win?srcRect(win,s.currentTime,w,h,c,d):[(w-c/k)/2,(h-d/k)/2,c/k,d/k];
+  if(M){const ax=Math.floor(a+1e-6),by=Math.floor(b+1e-6),fx=a-ax,fy=b-by,t=z.tmp??=document.createElement('canvas'),q=z.tc??=(t.width=Math.ceil(fx+c-1e-6),t.height=Math.ceil(fy+d-1e-6),t.getContext('2d'));q.globalCompositeOperation='copy';q.setTransform(mir?-1:1,0,0,1,mir?2*fx+c:0,0);q.drawImage(s,...src,fx,fy,c,d);q.setTransform(1,0,0,1,0,0);q.globalCompositeOperation='destination-in';q.drawImage(M[S.indexOf(z)].c,fx,fy,c,d);g.globalCompositeOperation='lighter';g.drawImage(t,ax,by);g.globalCompositeOperation='source-over';return}
+  g.save();if(z.poly){g.beginPath();z.poly.forEach((v,i)=>g[i?'lineTo':'moveTo'](v[0]*IW,v[1]*IH));g.closePath();g.clip()}if(mir){g.translate(2*a+c,0);g.scale(-1,1)}g.drawImage(s,...src,a,b,c,d);g.restore()};
+ const frame=()=>{g.fillStyle=fo.c;g.fillRect(0,0,EW,EH);g.save();g.translate(fo.w,fo.w);g.beginPath();g.rect(0,0,IW,IH);g.clip();if(M){g.fillStyle='#000';g.fillRect(0,0,IW,IH)}S.forEach((r,i)=>{const w=P.wins[i];if(w){const v=vids.get(w.b);if(v&&v.videoWidth)put1(v,v.videoWidth,v.videoHeight,r,w.mirror,w)}else if(imgs[i].width)put1(imgs[i],720,720,r)});if(fl.w>0){g.strokeStyle=fl.c;g.lineWidth=fl.w;g.lineCap='round';g.stroke(net)}g.restore()};
+ const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4;codecs=avc1.4D401F,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m)),ch=[];
+ const st=new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]),m=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:5000000,audioBitsPerSecond:192000});m.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ m.onstop=()=>{if(X!==x||!x.ok)return;x.blob=new Blob(ch,{type});$('et').textContent='Видео готово';$('emsg').textContent=(x.blob.size/1e6).toFixed(1)+' МБ, '+(type.includes('mp4')?'MP4':'WebM');$('esave').hidden=false;$('eclose').textContent='Закрыть'};
+ x.m=m; play({out:dest,box:{ready(){now.nolat=1;frame();m.start(1000);now.each=()=>{frame();$('emsg').textContent=`${mmss(Math.max(0,T()))} из ${mmss(now.len)}. Не закрывай и не сворачивай страницу.`}}},done:e=>{x.ok=!e&&!x.cancel;if(e)$('emsg').textContent='Не получилось: '+e.message;if(m.state!=='inactive')m.stop()}})};
+const closeExp=()=>{if(X){X.cancel=true;stop();X=null}if($('exp').open)$('exp').close();draw()}; $('eclose').onclick=closeExp;$('exp').oncancel=e=>{e.preventDefault();closeExp()};
+let DL; const dl=()=>DL??=window.claude&&claude.use?claude.use('downloads'):Promise.resolve(null);
+$('esave').onclick=async()=>{const b=X.blob,filename=(P.name.replace(/[^\p{L}\d ._-]/gu,'')||'video')+(b.type.includes('mp4')?'.mp4':'.webm');
+ try{const d=await dl();if(d)await d.save({filename,data:b});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;a.click()}$('emsg').textContent='Отправлено в загрузки.'}catch(e){$('emsg').textContent='Сохранить не вышло: '+(e.message||e)}};
+
+(async()=>{ DB=await openDB(); let id;try{id=localStorage.pid}catch(e){} P=norm((id&&await get('p',id))||(await allP()).sort((a,b)=>b.at-a.at)[0]||blank()); draw(); dl(); try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){} if(!window.MediaRecorder||!navigator.mediaDevices)say('Этот браузер не умеет записывать. Открой страницу в Chrome.') })();
+</script></body></html>
