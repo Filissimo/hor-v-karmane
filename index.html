@@ -12,7 +12,7 @@ p{margin:0}.soft{color:var(--soft);font-size:14px}
 button,select,.file{font:600 16px/1.2 "Golos Text",system-ui,sans-serif;min-height:46px;border:0;border-radius:12px;padding:10px 16px;background:var(--line);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
 button.main{background:var(--hot);color:var(--on)}button.red{background:#ff5a4d;color:var(--on)}button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
-input[type=range]{width:100%;height:32px;accent-color:var(--hot);margin:0}
+input[type=range]{touch-action:pan-y;width:100%;height:32px;accent-color:var(--hot);margin:0}
 input[type=checkbox]{width:24px;height:24px;accent-color:var(--hot);flex:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -81,12 +81,13 @@ dialog::backdrop{background:#14030899}
 #cam{position:relative;flex:1;overflow:hidden;background:#160408;container-type:size;display:grid;place-items:center}#shot{--a:1;position:relative;overflow:hidden;width:min(100cqw - 16px,(100cqh - 16px)*var(--a));aspect-ratio:var(--a);border-radius:10px;outline:2px solid var(--hot);background:#000}#shot[data-p='1']{outline:0}#cam .mask polygon{fill:none;stroke:var(--hot);stroke-width:3px;vector-effect:non-scaling-stroke}#shot.free{width:100cqw;height:100cqh;aspect-ratio:auto;outline:0;border-radius:0}#cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}#cam svg{position:absolute;inset:0;width:100%;height:100%}
 #num{position:absolute;inset:0;display:grid;place-items:center;font:700 140px/1 Unbounded,sans-serif;text-shadow:0 2px 24px #000;pointer-events:none}
 #live{position:absolute;top:14px;left:14px;background:#ff5a4d;color:var(--on);border-radius:8px;padding:6px 10px;font-weight:600;font-variant-numeric:tabular-nums}
+#rwho{display:flex;align-items:center;gap:12px}#rwho[hidden]{display:none}#rwho i{flex:none;display:block}#rwho svg{display:block;width:100%;height:100%}#rwho polygon{fill:var(--line);stroke:var(--deep);stroke-width:2px;vector-effect:non-scaling-stroke}#rwho .me{fill:var(--hot)}
 #lvl{height:10px;background:var(--line);overflow:hidden}#lvl i{display:block;height:100%;width:0;background:var(--hot)}
 #plist button{width:100%;justify-content:space-between}
 #pname{font:16px "Golos Text",sans-serif;min-height:46px;border-radius:12px;border:0;padding:10px 14px;background:var(--deep);color:var(--ink);width:100%}
 </style>
-<dialog id="rec" aria-label="Запись"><div id="cam"><div id="shot"><video id="preview" muted playsinline autoplay></video><div id="rbig" class="big" aria-hidden="true"></div><div id="num"></div></div><div id="live" hidden></div></div><div id="lvl"><i></i></div>
- <div class="pad"><p id="rmsg" class="soft"></p><label class="fld" id="micl"><span>Микрофон</span><select id="mic"></select></label>
+<dialog id="rec" aria-label="Запись"><div id="cam"><div id="shot"><video id="preview" muted playsinline autoplay></video><div id="num"></div></div><div id="live" hidden></div></div><div id="lvl"><i></i></div>
+ <div class="pad"><div id="rwho"><i></i><h2></h2></div><p id="rmsg" class="soft"></p><label class="fld" id="micl"><span>Микрофон</span><select id="mic"></select></label>
  <div class="row"><button id="rgo" class="red grow">Начать запись</button><button id="ragain" hidden>Заново</button><button id="rclose">Закрыть</button></div></div></dialog>
 <dialog id="win" aria-label="Окошко"><div class="pad">
  <div class="row"><h2 class="grow" id="wt"></h2><button id="wclose">Готово</button></div>
@@ -580,7 +581,7 @@ const auto=(n,q)=>{if(n===3&&q==='1:1')return 'c2,1';const [w,h]=RATIO[q],bad=l=
 const FR=()=>({o:{w:0,c:'#2c0912'},l:{w:5,c:'#2c0912'}}), inner=q=>RATIO[q].map(v=>v-2*P.fr.o.w);
 // линии рисуются только там, где окошки граничат друг с другом. Одна и та же строка идёт и на экран, и в видео
 function lines(S,W,H){const f=v=>v.toFixed(1);let d='';for(const z of S){const [x,y,w,h]=z.box,p=z.poly||[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];p.forEach((a,i)=>{const b=p[(i+1)%p.length];if([0,1].some(k=>[0,1].some(e=>Math.abs(a[k]-e)<1e-4&&Math.abs(b[k]-e)<1e-4)))return;d+=`M${f(a[0]*W)} ${f(a[1]*H)}L${f(b[0]*W)} ${f(b[1]*H)}`})}return d}
-const norm=p=>{const d=FR();p.fr={o:{...d.o,...p.fr?.o},l:{...d.l,...p.fr?.l}};p.ratio=RATIO[p.ratio]?p.ratio:'1:1';p.count=Math.max(2,Math.min(9,p.count));if(!p.lay||!lays(p.count,p.ratio).includes(p.lay)){p.lay=auto(p.count,p.ratio);p.own=false}return p};
+const norm=p=>{const d=FR();if(!p.fr)try{p.fr=JSON.parse(localStorage.look)}catch(e){}p.fr={o:{...d.o,...p.fr?.o},l:{...d.l,...p.fr?.l}};p.ratio=RATIO[p.ratio]?p.ratio:'1:1';p.count=Math.max(2,Math.min(9,p.count));if(!p.lay||!lays(p.count,p.ratio).includes(p.lay)){p.lay=auto(p.count,p.ratio);p.own=false}return p};
 const say=t=>$('say').textContent=t, mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'), ms=v=>(v>0?'+':'')+v+' мс', sleep=t=>new Promise(r=>setTimeout(r,t));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function face(i){const c=COL[i%9],h=['M30 44Q32 18 50 18T70 44Q60 32 50 33T30 44','M28 66V42Q30 17 50 17T72 42V66Q66 40 50 32T28 66','M33 36Q50 10 67 36Q50 28 33 36','M29 46Q24 22 40 20Q48 10 58 18Q76 20 71 46Q64 30 50 32T29 46'][i%4];
@@ -710,7 +711,7 @@ function draw(){
   const t=document.createElement('span');t.className='tag';
   if(w){b.setAttribute('aria-label','Окошко '+(i+1)+', настроить');video(w).then(async v=>{b.prepend(v);fitVid(w,i);await v.ready;fitVid(w,i)});const f=w.fit&&w.mode!=='off'?Math.round(w.fit.lag*1000)+' мс убрано':'';t.textContent=f;t.hidden=!f||P.count>6}
   else{b.innerHTML=face(i);t.textContent=P.guide?'Записать':'Окошко '+(i+1);if(P.guide)t.classList.add('hot');t.hidden=P.count>6}
-  const z=document.createElement('span');z.className='big';z.textContent=i+1;z.style.fontSize=`min(${r[2]*70}cqw,${r[3]*62}cqh)`;z.setAttribute('aria-hidden','true');if(!w)z.style.opacity=.2;b.append(z,t);if(z0.poly){b.classList.add('pet');z.style.fontSize=z0.size*45+'cqh';t.style.top=`calc(50% + ${z0.size*24}cqh)`}b.onclick=e=>tap(e.detail?under(e,i):i);st.append(b)});
+  const z=document.createElement('span');z.className='big';z.textContent=i+1;z.style.fontSize=`min(${r[2]*70}cqw,${r[3]*62}cqh)`;z.setAttribute('aria-hidden','true');if(!w)z.style.opacity=.9;b.append(z,t);if(z0.poly){b.classList.add('pet');z.style.fontSize=z0.size*45+'cqh';t.style.top=`calc(50% + ${z0.size*24}cqh)`}b.onclick=e=>tap(e.detail?under(e,i):i);st.append(b)});
  place();framePanel();
  mixer();
  const g=P.guide; $('ginfo').textContent=g?mmss(g.dur):'';$('ghelp').hidden=!!g;$('gplay').hidden=!g;$('gonl').hidden=!g;$('gon').checked=P.gon;$('gwave').hidden=!g;$('grec').className=g?'':'main';$('grec').textContent=g?'Перезаписать':'Записать опору';
@@ -733,8 +734,12 @@ function framePanel(){$('fhint').textContent=P.fr.l.w<0?'Соседние вид
  INKS.slice().reverse().forEach(([c,n])=>{const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label',n);b.setAttribute('aria-pressed',c===f.c);b.onclick=()=>{f.c=c;ink()};box.prepend(b)});
  const own=!INKS.some(v=>v[0]===f.c);$('fi'+k).value=f.c;$('fi'+k).parentNode.dataset.on=own?1:''}}
 let fwait=0;
-const ink=()=>{save();art();framePanel()};
-for(const k of ['l','o']){$('fw'+k).oninput=e=>{P.fr[k].w=+e.target.value;const v=P.fr[k].w;if(k==='l'&&Math.abs(v)<3)P.fr.l.w=0;$('fv'+k).textContent=fw(k,P.fr[k].w);art();clearTimeout(fwait);fwait=setTimeout(place,60)};$('fw'+k).onchange=()=>{save();clearTimeout(fwait);place();framePanel()};$('fi'+k).oninput=e=>{P.fr[k].c=e.target.value;art()};$('fi'+k).onchange=ink}
+// последнее оформление переходит в новые проекты
+const look=()=>{try{localStorage.look=JSON.stringify(P.fr)}catch(e){}};
+// палец прокручивал страницу и задел ползунок: возвращаем прежнее значение
+{let el=null,was='';addEventListener('pointerdown',e=>{el=e.target.type==='range'?e.target:null;if(el)was=el.value},true);addEventListener('pointercancel',()=>{if(el&&el.value!==was){el.value=was;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}el=null},true)}
+const ink=()=>{save();look();art();framePanel()};
+for(const k of ['l','o']){$('fw'+k).oninput=e=>{P.fr[k].w=+e.target.value;const v=P.fr[k].w;if(k==='l'&&Math.abs(v)<3)P.fr.l.w=0;$('fv'+k).textContent=fw(k,P.fr[k].w);art();clearTimeout(fwait);fwait=setTimeout(()=>{place();save();look()},60)};$('fw'+k).onchange=()=>{save();clearTimeout(fwait);place();framePanel();look()};$('fi'+k).oninput=e=>{P.fr[k].c=e.target.value;art()};$('fi'+k).onchange=ink}
 function mixer(){const v=visible(),same=v.length&&v.every(o=>cl(o.w)===cl(v[0].w))?cl(v[0].w):'';pick('cleans',[['off','Выключена'],['soft','Мягкая'],['hard','Сильная']],same,q=>{P.clean=q;for(const w of P.wins)if(w)w.clean=q;say(q==='off'?'Чистка выключена, звук как записан.':'Чистка применится, когда нажмёшь «Слушать».')});$('mix').hidden=!v.length;$('level').hidden=v.length<2;const box=$('rows');box.textContent='';for(const {w,i} of v){const l=document.createElement('label'),n=document.createElement('b'),q=document.createElement('input'),o=document.createElement('span');n.textContent=i+1;n.style.background=COL[i];Object.assign(q,{type:'range',min:0,max:300,step:5,id:'v'+i});q.value=w.vol;q.setAttribute('aria-label','Громкость окошка '+(i+1));o.textContent=w.vol+'%';q.oninput=()=>{w.vol=+q.value;o.textContent=w.vol+'%';gain(w)};q.onchange=()=>{save();relevel()};l.append(n,q,o);box.append(l)}}
 const relevel=()=>{if(now)now.pre.gain.setTargetAtTime(headroom(now.mix),AC.currentTime,.08)};
 const gain=w=>{const g=now&&now.gains.get(w);if(g)g.gain.setTargetAtTime(w.vol/100,AC.currentTime,.03)};
@@ -748,7 +753,10 @@ const ask=t=>new Promise(r=>{$('askt').textContent=t;const d=$('ask');d.showModa
 
 /* ---------- запись ---------- */
 let R=null;
-async function openRec(i){ stop(); ac(); R={i,guide:i<0}; $('rec').showModal();$('num').textContent='';$('live').hidden=true;$('ragain').hidden=true;$('rgo').hidden=false;$('rgo').disabled=true;$('rgo').textContent='Начать запись';$('preview').hidden=R.guide;$('rbig').textContent=R.guide?'':i+1;$('rbig').style.fontSize='min(45cqw,45cqh)';
+// какое окошко пишем: номер и место в схеме, вне картинки с камеры
+function who(i){const b=$('rwho');b.hidden=i<0;if(i<0)return;const [w,h]=RATIO[P.ratio],k=52/Math.max(w,h);b.querySelector('h2').textContent='Окошко '+(i+1);const e=b.querySelector('i');e.style.cssText=`width:${w*k}px;height:${h*k}px`;
+ e.innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${shapes(P.lay,P.ratio,P.count).map((z,n)=>{const [x,y,c,d]=z.box,p=z.poly||[[x,y],[x+c,y],[x+c,y+d],[x,y+d]];return `<polygon${n===i?' class="me"':''} points="${pts(p.map(v=>[v[0]*100,v[1]*100]))}"/>`}).join('')}</svg>`}
+async function openRec(i){ stop(); ac(); R={i,guide:i<0}; $('rec').showModal();$('num').textContent='';$('live').hidden=true;$('ragain').hidden=true;$('rgo').hidden=false;$('rgo').disabled=true;$('rgo').textContent='Начать запись';$('preview').hidden=R.guide;who(i);
  $('cam').querySelector('svg')?.remove(); if(R.guide)$('shot').insertAdjacentHTML('afterbegin',face(0));else{const S=cells(P.lay,P.ratio,P.count)[i],q=S.box,[w,h]=inner(P.ratio);if(S.poly)$('preview').insertAdjacentHTML('afterend',`<svg class="mask" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path fill-rule="evenodd" d="M0 0H100V100H0ZM${pts(inBox(S)).replace(/ /g,'L')}Z" fill="#160408" fill-opacity=".8"/><polygon points="${pts(inBox(S))}"/></svg>`);$('shot').dataset.p=S.poly?1:'';$('shot').style.setProperty('--a',q[2]*w/(q[3]*h))}$('shot').className=R.guide?'free':'';
  $('rmsg').textContent='Открываю '+(R.guide?'микрофон':'камеру и микрофон')+'…'; await openStream(null)}
 async function openStream(id){ const r=R; closeStream(); let want=id; try{want=want||localStorage.mic}catch(e){}
@@ -766,7 +774,7 @@ function closeStream(){ if(!R||!R.s)return;clearInterval(R.look); clearInterval(
 const mimeOf=v=>(v?['video/webm;codecs=vp8,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/mp4']).find(m=>MediaRecorder.isTypeSupported(m))||'';
 async function go(){ const r=R,n=r.n=(r.n||0)+1; $('rgo').disabled=true;$('mic').disabled=true;$('ragain').hidden=true;
  try{const g=r.guide?null:await pcm(P.guide.b);
- for(const k of [3,2,1]){$('num').textContent=k;$('rbig').hidden=true;await sleep(800);if(R!==r||r.n!==n)return}$('num').textContent='';$('rbig').hidden=false;
+ for(const k of [3,2,1]){$('num').textContent=k;await sleep(800);if(R!==r||r.n!==n)return}$('num').textContent='';
  const ch=[],m=r.m=new MediaRecorder(r.s,{mimeType:mimeOf(!r.guide),videoBitsPerSecond:1800000,audioBitsPerSecond:160000});let t1=0,nom=0;r.keep=true;
  m.ondataavailable=e=>e.data.size&&ch.push(e.data);
  m.onstop=async()=>{ r.src&&(r.src.onended=null,r.src.stop());r.src=null;r.t1=null;$('live').hidden=true; if(!r.keep||R!==r)return; $('rmsg').textContent='Сохраняю…';$('rgo').disabled=true;await keep(r,new Blob(ch,{type:m.mimeType}),nom)};
@@ -781,7 +789,7 @@ async function keep(r,blob,nom){ const id=uid(); await put('b',id,blob);
   await save();
  }catch(e){del('b',id);say('Запись не прочиталась: '+e.message)} closeRec();draw()}
 async function setGuide(id,a){ if(P.guide)forget(P.guide.b); for(const w of P.wins)if(w)forget(w.b); P.wins=Array(9).fill(null); P.guide={b:id,dur:a.x.length/a.sr,wave:wave(a.x,a.sr)}; say('Опора готова. Нажми на окошко и пой.')}
-function closeRec(){$('rbig').hidden=false;drop();closeStream();R=null;$('mic').disabled=false;$('lvl').firstChild.style.width=0;if($('rec').open)$('rec').close()}
+function closeRec(){drop();closeStream();R=null;$('mic').disabled=false;$('lvl').firstChild.style.width=0;if($('rec').open)$('rec').close()}
 $('rgo').onclick=()=>R.m&&R.m.state==='recording'?R.m.stop():go(); $('ragain').onclick=()=>{drop();go()}; $('rclose').onclick=closeRec; $('rec').oncancel=e=>{e.preventDefault();closeRec()};
 $('mic').onchange=e=>{try{localStorage.mic=e.target.value}catch(x){}$('rgo').disabled=true;openStream(e.target.value)};
 const wipeOK=()=>P.wins.some(Boolean)?ask('Новая опора означает новый проект: все записанные окошки этого проекта удалятся. Продолжить?'):Promise.resolve(true);
