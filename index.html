@@ -50,13 +50,14 @@ label.chk{display:flex;gap:10px;align-items:center;min-height:44px}
 <div id="side">
   <div class="row"><button id="play" class="main" disabled>Слушать</button><input class="grow" id="seek" type="range" min="0" max="100" step="0.05" value="0" aria-label="Место в песне"><span id="time">0:00</span></div>
   <p id="say" role="status"></p>
-  <div id="mix" hidden><div class="row"><strong class="grow">Громкость голосов</strong><button id="level">Выровнять</button></div><div id="rows"></div><p class="soft">Чистка шума во всех окошках</p><div class="seg" id="cleans"></div></div>
+  <div id="mix" hidden><div class="row"><strong class="grow">Громкость голосов</strong><button id="level">Выровнять</button></div><div id="rows"></div><p class="soft">Чистка шума во всех окошках</p><div class="seg" id="cleans"></div><label class="fld"><span>Ровность внутри дорожек <b id="evv"></b></span><input id="even" type="range" min="0" max="100" step="5"></label><p class="soft">Тихие места громче, громкие тише. Действует на все голоса сразу.</p></div>
   <div id="guide">
     <div class="row"><strong class="grow">Опора</strong><span class="soft" id="ginfo"></span></div>
     <canvas id="gwave" hidden></canvas>
-    <p class="soft" id="ghelp">Дорожка, под которую поёшь. В готовое видео она не попадёт. Чем чётче вступления, тем точнее подгонка.</p>
+    <p class="soft" id="ghelp">Дорожка, под которую поёшь. Попадёт ли она в готовое видео, решишь потом. Чем чётче вступления, тем точнее подгонка.</p>
     <div class="row"><button id="grec" class="main">Записать опору</button><label class="file" id="gpick">Взять файл<input id="gfile" type="file" accept="audio/*,video/*" hidden></label><button id="gplay" hidden>Слушать опору</button></div>
-    <label class="chk" id="gonl" hidden><input type="checkbox" id="gon">Играть опору вместе с окошками</label>
+    <label class="chk" id="gonl" hidden><input type="checkbox" id="gon">Опора слышна вместе с голосами, и в готовом видео тоже</label>
+    <label class="fld" id="gvl" hidden><span>Громкость опоры <b id="gvv"></b></span><input id="gv" type="range" min="5" max="150" step="5"></label>
   </div>
   <div id="frame"><strong>Кадр</strong>
    <div class="seg" id="ratios"></div>
@@ -521,14 +522,40 @@ pico.instantiate_detection_memory = function(size)
     }
     return y;
   }
-  root.DSP = { clean, curve, pick, features, align, warp, lagAt };
+  /* Ровность внутри дорожки: медленная «рука на громкости». Тихие места подтягиваем, громкие придерживаем,
+     но не до конца. Мерим ближе к слуху (низ приглушён), паузы и шум не поднимаем. */
+  function even(x, sr, level) {
+    const v0 = Math.max(0, Math.min(1, level / 100)); if (!v0 || x.length < sr) return x;      // level: 0 — как спето, 100 — всё ровно
+    const o = { k: v0, up: 4 + 14 * v0, down: 4 + 14 * v0 };
+    const F = Math.round(sr / 100), n = Math.ceil(x.length / F), L = new Float32Array(n), a = Math.exp(-2 * Math.PI * 180 / sr);
+    let p1 = 0, y1 = 0, p2 = 0, y2 = 0;
+    for (let t = 0; t < n; t++) { let s = 0; const e = Math.min(x.length, (t + 1) * F); for (let i = t * F; i < e; i++) { const v = x[i]; y1 = a * (y1 + v - p1); p1 = v; y2 = a * (y2 + y1 - p2); p2 = y1; s += y2 * y2; } L[t] = s / F; }
+    const P = box(L, 4), D = P.map(v => 10 * Math.log10(v + 1e-12)), so = Float32Array.from(D).sort(), top = so[Math.floor(n * .95)], low = so[Math.floor(n * .08)];
+    // поют там, где громче и шума, и далёкого хвоста; без пауз порог по шуму не нужен
+    const gate = Math.max(top - 34, top - low > 20 ? low + 9 : -200), w = D.map(v => Math.max(0, Math.min(1, (v - gate) / 4)));
+    const act = Array.from(D).filter((v, t) => w[t] > .9).sort((p, q) => p - q); if (act.length < 50) return x;
+    const mid = act[act.length >> 1], blur = (v, r) => box(box(v, r), r);
+    // сначала ровняем фразы (около полсекунды), а ближе к концу ползунка ещё и отдельные слоги
+    const G = new Float32Array(n + 1);
+    const pass = (r, k) => {
+      const W1 = blur(w, r), E1 = blur(P.map((v, t) => v * w[t] * Math.pow(10, G[t] / 10)), r), g = new Float32Array(n);
+      for (let t = 0; t < n; t++) g[t] = (mid - 10 * Math.log10(E1[t] / (W1[t] + 1e-6) + 1e-12)) * k * w[t];
+      const q = Math.max(3, Math.round(r * .8)), W2 = blur(w, q), G2 = blur(g, q);
+      for (let t = 0; t < n; t++) G[t] = Math.max(-o.down, Math.min(o.up, G[t] + G2[t] / (W2[t] + .08)));
+    };
+    pass(14, o.k); if (v0 > .6) pass(5, (v0 - .6) * 2);
+    for (let t = 0; t < n; t++) G[t] = Math.pow(10, G[t] / 20); G[n] = G[n - 1];
+    const y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) { const q = Math.max(0, i / F - .5), t = Math.floor(q); y[i] = x[i] * (G[t] + (G[t + 1] - G[t]) * (q - t)); }
+    return y;
+  }
+  root.DSP = { even, clean, curve, pick, features, align, warp, lagAt };
   if (typeof importScripts === 'function') {
     let G = null, gid = null, last = null, lastKey = null;
     root.onmessage = e => {
       const m = e.data; let r = m.fit;
       try {
         if (!r) { if (gid !== m.gid) { G = features(m.guide, m.gsr); gid = m.gid; } r = align(G, features(m.voice, m.sr), m.nominal, m.hint, m.local); }
-        const key = m.key + '|' + m.clean; if (lastKey !== key) { last = clean(m.voice, m.sr, m.clean); lastKey = key; }
+        const key = m.key + '|' + m.clean + '|' + m.even; if (lastKey !== key) { last = even(clean(m.voice, m.sr, m.clean), m.sr, m.even); lastKey = key; }
         const pcm = Float32Array.from(warp(last, m.sr, m.nominal, r.path));
         root.postMessage({ id: m.id, fit: r, pcm }, [pcm.buffer]);
       } catch (err) { root.postMessage({ id: m.id, error: String(err) }); }
@@ -581,7 +608,7 @@ const auto=(n,q)=>{if(n===3&&q==='1:1')return 'c2,1';const [w,h]=RATIO[q],bad=l=
 const FR=()=>({o:{w:0,c:'#2c0912'},l:{w:5,c:'#2c0912'}}), inner=q=>RATIO[q].map(v=>v-2*P.fr.o.w);
 // линии рисуются только там, где окошки граничат друг с другом. Одна и та же строка идёт и на экран, и в видео
 function lines(S,W,H){const f=v=>v.toFixed(1);let d='';for(const z of S){const [x,y,w,h]=z.box,p=z.poly||[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];p.forEach((a,i)=>{const b=p[(i+1)%p.length];if([0,1].some(k=>[0,1].some(e=>Math.abs(a[k]-e)<1e-4&&Math.abs(b[k]-e)<1e-4)))return;d+=`M${f(a[0]*W)} ${f(a[1]*H)}L${f(b[0]*W)} ${f(b[1]*H)}`})}return d}
-const norm=p=>{const d=FR();if(!p.fr)try{p.fr=JSON.parse(localStorage.look)}catch(e){}p.fr={o:{...d.o,...p.fr?.o},l:{...d.l,...p.fr?.l}};p.ratio=RATIO[p.ratio]?p.ratio:'1:1';p.count=Math.max(2,Math.min(9,p.count));if(!p.lay||!lays(p.count,p.ratio).includes(p.lay)){p.lay=auto(p.count,p.ratio);p.own=false}return p};
+const norm=p=>{if(typeof p.even!=='number')p.even=40;p.gvol??=50;const d=FR();if(!p.fr)try{p.fr=JSON.parse(localStorage.look)}catch(e){}p.fr={o:{...d.o,...p.fr?.o},l:{...d.l,...p.fr?.l}};p.ratio=RATIO[p.ratio]?p.ratio:'1:1';p.count=Math.max(2,Math.min(9,p.count));if(!p.lay||!lays(p.count,p.ratio).includes(p.lay)){p.lay=auto(p.count,p.ratio);p.own=false}return p};
 const say=t=>$('say').textContent=t, mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'), ms=v=>(v>0?'+':'')+v+' мс', sleep=t=>new Promise(r=>setTimeout(r,t));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function face(i){const c=COL[i%9],h=['M30 44Q32 18 50 18T70 44Q60 32 50 33T30 44','M28 66V42Q30 17 50 17T72 42V66Q66 40 50 32T28 66','M33 36Q50 10 67 36Q50 28 33 36','M29 46Q24 22 40 20Q48 10 58 18Q76 20 71 46Q64 30 50 32T29 46'][i%4];
@@ -605,6 +632,8 @@ async function pcm(bid){ if(raw.has(bid))return raw.get(bid); const b=await get(
  const a=await ac().decodeAudioData(await b.arrayBuffer()), x=new Float32Array(a.length); for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<x.length;i++)x[i]+=d[i]/a.numberOfChannels}
  const r={x,sr:a.sampleRate}; raw.set(bid,r); return r}
 const buf=(x,sr)=>{const b=ac().createBuffer(1,Math.max(1,x.length),sr);b.copyToChannel(x,0);return b};
+// опора звучит в стерео, если файл был стерео; для подгонки хватает моно
+let gb=null;async function guideBuf(){const id=P.guide.b;if(gb&&gb.id===id)return gb.b;const f=await get('b',id);if(!f)throw Error('Опора не нашлась');const b=await ac().decodeAudioData(await f.arrayBuffer());gb={id,b};return b}
 let W=null,wGuide=null,wn=0; const wait=new Map;
 function worker(){ if(W)return W; W=new Worker(URL.createObjectURL(new Blob([$('dsp').textContent],{type:'text/javascript'})));
  W.onmessage=e=>{const w=wait.get(e.data.id);wait.delete(e.data.id);e.data.error?w[1](Error(e.data.error)):w[0](e.data)};W.onerror=e=>{for(const w of wait.values())w[1](Error(e.message));wait.clear();W=null;wGuide=null};return W}
@@ -613,17 +642,18 @@ const visible=()=>P.wins.slice(0,P.count).map((w,i)=>({w,i})).filter(o=>o.w);
 const fitted=w=>w.mode==='off'||(w.fit&&w.fit.mode===w.mode);
 const flat=[0,0], autoPath=w=>w.mode!=='off'&&fitted(w)?w.fit.path:flat;
 const pathOf=w=>{const a=autoPath(w);if(!w.hand)return a;return w.hand.map((h,k)=>(a[Math.min(k,a.length-1)])-h)};
-const keyOf=w=>(autoPath(w)===flat?'raw':w.mode)+(w.hand?w.hand.join():'')+cl(w);
+const keyOf=w=>(autoPath(w)===flat?'raw':w.mode)+(w.hand?w.hand.join():'')+cl(w)+ev(w);
+const ev=()=>P.even;
 const cl=w=>w.clean||'soft';
 async function voice(w,sync){           // готовый звук окошка на времени опоры
  if(sync&&!fitted(w)){
   const v=await pcm(w.b),g=await pcm(P.guide.b),near=P.wins.filter(o=>o&&o!==w&&o.fit&&o.fit.sure>.3).map(o=>o.fit.lag).sort((a,b)=>a-b);
-  const m={voice:v.x,sr:v.sr,nominal:w.nom,key:w.b,clean:cl(w),gid:P.guide.b,hint:near.length?near[near.length>>1]:null,local:w.mode==='fit'};
+  const m={voice:v.x,sr:v.sr,nominal:w.nom,key:w.b,clean:cl(w),even:ev(w),gid:P.guide.b,hint:near.length?near[near.length>>1]:null,local:w.mode==='fit'};
   if(wGuide!==P.guide.b){m.guide=g.x;m.gsr=g.sr;wGuide=P.guide.b}
   const r=await job(m); w.fit={...r.fit,mode:w.mode}; if(!w.hand)warped.set(w.b,{k:keyOf(w),b:buf(r.pcm,v.sr)}); save(); draw();
  }
  const k=keyOf(w), c=warped.get(w.b); if(c&&c.k===k)return c.b;
- const v=await pcm(w.b),r=await job({voice:v.x,sr:v.sr,nominal:w.nom,key:w.b,clean:cl(w),fit:{path:pathOf(w)}}),b=buf(r.pcm,v.sr); warped.set(w.b,{k,b}); return b}
+ const v=await pcm(w.b),r=await job({voice:v.x,sr:v.sr,nominal:w.nom,key:w.b,clean:cl(w),even:ev(w),fit:{path:pathOf(w)}}),b=buf(r.pcm,v.sr); warped.set(w.b,{k,b}); return b}
 
 /* ---------- видео ---------- */
 const vids=new Map;
@@ -665,9 +695,9 @@ async function trackFace(w,tell){const v=document.createElement('video'),url=URL
 /* ---------- проигрывание ---------- */
 // до 0.9 звук не меняется, выше мягко скругляется: страховка, пока двигают громкость
 const KNEE=Float32Array.from({length:8193},(_,i)=>{const v=i/4096-1,a=Math.abs(v);return Math.sign(v)*(a<.9?a:.9+.08*Math.tanh((a-.9)/.08))});
-function headroom(src){const sr=src[0].b.sampleRate,n=Math.max(...src.map(s=>Math.ceil((s.d+s.b.duration)*sr))),m=new Float32Array(n);
- for(const s of src){const x=s.b.getChannelData(0),o=Math.round(s.d*sr),g=s.w?s.w.vol/100:s.g;for(let i=Math.max(0,-o),e=Math.min(x.length,n-o);i<e;i++)m[i+o]+=x[i]*g}
- let p=.01;for(let i=0;i<n;i++){const a=Math.abs(m[i]);if(a>p)p=a}return Math.min(2.5,.88/p)}
+function headroom(src){const sr=AC.sampleRate,n=Math.max(...src.map(s=>Math.ceil((s.d+s.b.duration)*sr)))+2,C=Math.max(...src.map(s=>s.b.numberOfChannels));let p=.01;
+ for(let c=0;c<Math.min(2,C);c++){const m=new Float32Array(n);for(const s of src){const x=s.b.getChannelData(Math.min(c,s.b.numberOfChannels-1)),o=Math.round(s.d*sr),g=s.w?s.w.vol/100:s.g;for(let i=Math.max(0,-o),e=Math.min(x.length,n-o);i<e;i++)m[i+o]+=x[i]*g}for(let i=0;i<n;i++){const a=Math.abs(m[i]);if(a>p)p=a}}
+ return Math.min(2.5,.88/p)}
 let now=null, busy=false, pos=0, tick=0;
 function stop(keep){ if(!now)return; {const f=now.fade.gain,c=AC.currentTime;f.cancelScheduledValues(c);f.setTargetAtTime(0,c,.008);for(const s of now.src)try{s.onended=null;s.stop(c+.06)}catch(e){}} for(const o of now.v)o.v.pause(); if(keep)pos=Math.min(now.len,Math.max(0,T()));else pos=0; const n=now;now=null; cancelAnimationFrame(tick); paint(); n.done&&n.done()}
 const T=()=>now?AC.currentTime-now.t0:pos;
@@ -677,7 +707,7 @@ async function play({solo=null,guide=false,duo=false,until=0,from=0,out=null,don
   const list=guide?[]:solo?[solo]:visible().map(o=>o.w), withG=guide||duo||(!solo&&P.gon), sync=(!solo||duo)&&list.length+(withG?1:0)>1, src=[]; let len=0,n=0;
   const todo=sync?list.filter(w=>!fitted(w)).length:0;
   for(const w of list){ if(sync&&!fitted(w))say(`Подгоняю голоса под опору: ${++n} из ${todo}`); const b=await voice(w,sync); src.push({w,b,g:w.vol/100,d:w.shift/1000}); len=Math.max(len,b.duration+w.shift/1000)}
-  if(withG){const g=await pcm(P.guide.b);src.push({b:buf(g.x,g.sr),g:guide||duo?1:.6,d:0});len=Math.max(len,g.x.length/g.sr)}
+  if(withG){const b=await guideBuf();src.push({opora:1,b,g:guide||duo?1:P.gvol/100,d:0});len=Math.max(len,b.duration)}
   if(todo)say(report());
   if(until)len=Math.min(len,until); if(from>=len-.2)from=0;
   const v=[]; for(const w of list){const e=await video(w);await e.ready;v.push({v:e,w});const t=Math.max(0,vtime(w,from));if(Math.abs(e.currentTime-t)>.01){e.currentTime=t;await once(e,'seeked',3000).catch(()=>{})}}
@@ -685,7 +715,7 @@ async function play({solo=null,guide=false,duo=false,until=0,from=0,out=null,don
   const pre=c.createGain(),bus=c.createWaveShaper(),fade=c.createGain();bus.curve=KNEE;pre.gain.value=headroom(src);pre.connect(bus);bus.connect(fade);fade.connect(c.destination);if(out)fade.connect(out);
   if(c.state!=='running')await Promise.race([c.resume(),sleep(1500)]);
   const s0=c.currentTime+.2,t0=s0-from,nodes=[],gains=new Map;
-  for(const s of src){const o=c.createBufferSource(),g=c.createGain();o.buffer=s.b;g.gain.value=s.g;if(s.w)gains.set(s.w,g);o.connect(g).connect(pre);const st=t0+s.d;if(st>=s0)o.start(st);else if(s0-st<s.b.duration)o.start(s0,s0-st);nodes.push(o)}
+  for(const s of src){const o=c.createBufferSource(),g=c.createGain();o.buffer=s.b;g.gain.value=s.g;gains.set(s.w||s,g);o.connect(g).connect(pre);const st=t0+s.d;if(st>=s0)o.start(st);else if(s0-st<s.b.duration)o.start(s0,s0-st);nodes.push(o)}
   fade.gain.setValueAtTime(0,s0);fade.gain.linearRampToValueAtTime(1,s0+.015);
   now={t0,len,src:nodes,v,solo,guide,done,duo,gains,mix:src,pre,fade}; if(!until)$('seek').max=len; if(box)box.ready&&box.ready(); loop();
  }catch(e){say('Не получилось: '+e.message);if(done)done(e)}finally{busy=false;paint()}
@@ -714,7 +744,7 @@ function draw(){
   const z=document.createElement('span');z.className='big';z.textContent=i+1;z.style.fontSize=`min(${r[2]*70}cqw,${r[3]*62}cqh)`;z.setAttribute('aria-hidden','true');if(!w)z.style.opacity=.9;b.append(z,t);if(z0.poly){b.classList.add('pet');z.style.fontSize=z0.size*45+'cqh';t.style.top=`calc(50% + ${z0.size*24}cqh)`}b.onclick=e=>tap(e.detail?under(e,i):i);st.append(b)});
  place();framePanel();
  mixer();
- const g=P.guide; $('ginfo').textContent=g?mmss(g.dur):'';$('ghelp').hidden=!!g;$('gplay').hidden=!g;$('gonl').hidden=!g;$('gon').checked=P.gon;$('gwave').hidden=!g;$('grec').className=g?'':'main';$('grec').textContent=g?'Перезаписать':'Записать опору';
+ const g=P.guide; $('ginfo').textContent=g?mmss(g.dur):'';$('ghelp').hidden=!!g;$('gplay').hidden=!g;$('gonl').hidden=!g;$('gon').checked=P.gon;$('gvl').hidden=!g||!P.gon;$('gv').value=P.gvol;$('gvv').textContent=P.gvol+'%';$('gwave').hidden=!g;$('grec').className=g?'':'main';$('grec').textContent=g?'Перезаписать':'Записать опору';
  if(g)strip($('gwave'),[[g.wave,'#ffcb3d']]);
  pick('ratios',[['1:1','Квадрат'],['9:16','Высокий'],['16:9','Широкий']],P.ratio,q=>{P.ratio=q;if(!P.own||!lays(P.count,q).includes(P.lay)){P.lay=auto(P.count,q);P.own=false}});
  pick('counts',[2,3,4,5,6,7,8,9].map(n=>[n,n]),P.count,n=>{if(n===P.count)return;const lost=P.wins.slice(n,P.count).filter(Boolean).length;P.count=n;P.lay=auto(n,P.ratio);P.own=false;say(lost?'Лишние окошки спрятаны, записи целы: верни число, и они появятся.':'')});
@@ -740,11 +770,12 @@ const look=()=>{try{localStorage.look=JSON.stringify(P.fr)}catch(e){}};
 {let el=null,was='';addEventListener('pointerdown',e=>{el=e.target.type==='range'?e.target:null;if(el)was=el.value},true);addEventListener('pointercancel',()=>{if(el&&el.value!==was){el.value=was;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}el=null},true)}
 const ink=()=>{save();look();art();framePanel()};
 for(const k of ['l','o']){$('fw'+k).oninput=e=>{P.fr[k].w=+e.target.value;const v=P.fr[k].w;if(k==='l'&&Math.abs(v)<3)P.fr.l.w=0;$('fv'+k).textContent=fw(k,P.fr[k].w);art();clearTimeout(fwait);fwait=setTimeout(()=>{place();save();look()},60)};$('fw'+k).onchange=()=>{save();clearTimeout(fwait);place();framePanel();look()};$('fi'+k).oninput=e=>{P.fr[k].c=e.target.value;art()};$('fi'+k).onchange=ink}
-function mixer(){const v=visible(),same=v.length&&v.every(o=>cl(o.w)===cl(v[0].w))?cl(v[0].w):'';pick('cleans',[['off','Выключена'],['soft','Мягкая'],['hard','Сильная']],same,q=>{P.clean=q;for(const w of P.wins)if(w)w.clean=q;say(q==='off'?'Чистка выключена, звук как записан.':'Чистка применится, когда нажмёшь «Слушать».')});$('mix').hidden=!v.length;$('level').hidden=v.length<2;const box=$('rows');box.textContent='';for(const {w,i} of v){const l=document.createElement('label'),n=document.createElement('b'),q=document.createElement('input'),o=document.createElement('span');n.textContent=i+1;n.style.background=COL[i];Object.assign(q,{type:'range',min:0,max:300,step:5,id:'v'+i});q.value=w.vol;q.setAttribute('aria-label','Громкость окошка '+(i+1));o.textContent=w.vol+'%';q.oninput=()=>{w.vol=+q.value;o.textContent=w.vol+'%';gain(w)};q.onchange=()=>{save();relevel()};l.append(n,q,o);box.append(l)}}
+const evt=v=>v?v>95?'всё ровно':v+'%':'как спето';
+function mixer(){const v=visible(),same=v.length&&v.every(o=>cl(o.w)===cl(v[0].w))?cl(v[0].w):'';$('even').value=P.even;$('evv').textContent=evt(P.even);pick('cleans',[['off','Выключена'],['soft','Мягкая'],['hard','Сильная']],same,q=>{P.clean=q;for(const w of P.wins)if(w)w.clean=q;say(q==='off'?'Чистка выключена, звук как записан.':'Чистка применится, когда нажмёшь «Слушать».')});$('mix').hidden=!v.length;$('level').hidden=v.length<2;const box=$('rows');box.textContent='';for(const {w,i} of v){const l=document.createElement('label'),n=document.createElement('b'),q=document.createElement('input'),o=document.createElement('span');n.textContent=i+1;n.style.background=COL[i];Object.assign(q,{type:'range',min:0,max:300,step:5,id:'v'+i});q.value=w.vol;q.setAttribute('aria-label','Громкость окошка '+(i+1));o.textContent=w.vol+'%';q.oninput=()=>{w.vol=+q.value;o.textContent=w.vol+'%';gain(w)};q.onchange=()=>{save();relevel()};l.append(n,q,o);box.append(l)}}
 const relevel=()=>{if(now)now.pre.gain.setTargetAtTime(headroom(now.mix),AC.currentTime,.08)};
 const gain=w=>{const g=now&&now.gains.get(w);if(g)g.gain.setTargetAtTime(w.vol/100,AC.currentTime,.03)};
 // громкость на слух: низкий гул ухо слышит слабее, поэтому низ в замере приглушён, паузы не считаются
-async function loud(w){const v=await pcm(w.b),n=v.x.length,o=new OfflineAudioContext(1,n,v.sr),s=o.createBufferSource(),a=o.createBiquadFilter(),b=o.createBiquadFilter();s.buffer=buf(v.x,v.sr);a.type='highpass';a.frequency.value=180;a.Q.value=.5;b.type='highshelf';b.frequency.value=1600;b.gain.value=4;s.connect(a).connect(b).connect(o.destination);s.start();
+async function loud(w){const q=await voice(w,false),v={x:q.getChannelData(0),sr:q.sampleRate},n=v.x.length,o=new OfflineAudioContext(1,n,v.sr),s=o.createBufferSource(),a=o.createBiquadFilter(),b=o.createBiquadFilter();s.buffer=buf(v.x,v.sr);a.type='highpass';a.frequency.value=180;a.Q.value=.5;b.type='highshelf';b.frequency.value=1600;b.gain.value=4;s.connect(a).connect(b).connect(o.destination);s.start();
  const x=(await o.startRendering()).getChannelData(0),k=Math.floor(v.sr*.4),e=[];for(let i=0;i+k<=n;i+=k){let q=0;for(let j=0;j<k;j++)q+=x[i+j]*x[i+j];e.push(q/k)}const top=Math.max(...e,1e-12),on=e.filter(q=>q>top/300);return Math.sqrt(on.reduce((p,q)=>p+q,0)/(on.length||1))}
 $('level').onclick=async()=>{const b=$('level');b.disabled=true;try{const v=visible(),L=[];for(const o of v)L.push(await loud(o.w));const m=Math.exp(L.reduce((p,q)=>p+Math.log(q+1e-9),0)/L.length);let k=1;const want=L.map(l=>m/(l+1e-9)),hi=Math.max(...want);if(hi>3)k=3/hi;v.forEach((o,i)=>{o.w.vol=Math.max(10,Math.min(300,Math.round(want[i]*k*20)*5));gain(o.w)});await save();relevel();mixer();say('Громкость выровнена. Дальше можно подправить на слух.')}catch(e){say('Не получилось: '+e.message)}b.disabled=false};
 function wave(x,sr,from=0,dur=x.length/sr,n=300){const o=[],k=dur*sr/n;for(let i=0;i<n;i++){let m=0;const a=Math.floor(from*sr+i*k);for(let j=0;j<k;j+=7)m=Math.max(m,Math.abs(x[a+j]||0));o.push(+m.toFixed(3))}return o}
@@ -795,7 +826,8 @@ $('mic').onchange=e=>{try{localStorage.mic=e.target.value}catch(x){}$('rgo').dis
 const wipeOK=()=>P.wins.some(Boolean)?ask('Новая опора означает новый проект: все записанные окошки этого проекта удалятся. Продолжить?'):Promise.resolve(true);
 $('grec').onclick=async()=>{if(await wipeOK())openRec(-1)};
 $('gfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!await wipeOK())return;stop();say('Читаю файл…');const id=uid();await put('b',id,f);try{await setGuide(id,await pcm(id));await save();draw()}catch(x){del('b',id);say('Этот файл браузер не смог прочитать как звук.')}};
-$('gplay').onclick=()=>now&&now.guide?stop():play({guide:true}); $('gon').onchange=e=>{P.gon=e.target.checked;save();if(now&&!now.guide&&!now.solo)play({from:T()})};
+$('gplay').onclick=()=>now&&now.guide?stop():play({guide:true}); $('gv').oninput=e=>{P.gvol=+e.target.value;$('gvv').textContent=P.gvol+'%';const s=now&&!now.guide&&!now.duo&&now.mix.find(s=>s.opora);if(s){s.g=P.gvol/100;now.gains.get(s).gain.setTargetAtTime(s.g,AC.currentTime,.03)}};$('gv').onchange=()=>{save();relevel()};
+$('gon').onchange=e=>{P.gon=e.target.checked;$('gvl').hidden=!P.gon;save();if(now&&!now.guide&&!now.solo)play({from:T()})};
 $('play').onclick=()=>now?stop(true):play({from:pos});
 $('seek').oninput=()=>{if(now)now.drag=1;else pos=+$('seek').value;$('time').textContent=mmss(+$('seek').value)}; $('seek').onchange=()=>{pos=+$('seek').value;if(now){const o={solo:now.solo,guide:now.guide,from:pos};play(o)}};
 
@@ -843,6 +875,7 @@ $('wduo').onclick=async()=>{if(now){stop();return}const w=CW();await play({solo:
 const again=()=>{if(now&&!now.guide&&!now.duo)play({solo:now.solo,from:T()})};
 $('wsolo').onclick=()=>{const s=now&&now.solo;stop();if(!s)play({solo:CW()})};
 $('wredo').onclick=()=>{$('win').close();openRec(cur)}; $('wclose').onclick=()=>$('win').close(); $('win').onclose=()=>{if(now&&now.solo)stop();draw()};
+$('even').oninput=e=>{$('evv').textContent=evt(+e.target.value)};$('even').onchange=e=>{const v=+e.target.value;if(v===P.even)return;P.even=v;save();if(now&&!now.guide)again();else say('Ровность применится, когда нажмёшь «Слушать».')};
 $('wclean').onchange=e=>{CW().clean=e.target.value;save();again()};
 $('wmode').onchange=e=>{CW().mode=e.target.value;CW().fit=null;warped.delete(CW().b);save();showWin();again()};
 for(const [id,k,lab] of [['wshift','shift','wsv'],['wlips','lips','wlv'],['wvol','vol','wvv']]){$(id).oninput=e=>{CW()[k]=+e.target.value;if(k==='vol')gain(CW());$(lab).textContent=k==='vol'?e.target.value+'%':ms(+e.target.value)};$(id).onchange=()=>{save();if(k==='vol')return relevel();showWin();again()}}

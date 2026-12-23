@@ -197,14 +197,40 @@
     }
     return y;
   }
-  root.DSP = { clean, curve, pick, features, align, warp, lagAt };
+  /* Ровность внутри дорожки: медленная «рука на громкости». Тихие места подтягиваем, громкие придерживаем,
+     но не до конца. Мерим ближе к слуху (низ приглушён), паузы и шум не поднимаем. */
+  function even(x, sr, level) {
+    const v0 = Math.max(0, Math.min(1, level / 100)); if (!v0 || x.length < sr) return x;      // level: 0 — как спето, 100 — всё ровно
+    const o = { k: v0, up: 4 + 14 * v0, down: 4 + 14 * v0 };
+    const F = Math.round(sr / 100), n = Math.ceil(x.length / F), L = new Float32Array(n), a = Math.exp(-2 * Math.PI * 180 / sr);
+    let p1 = 0, y1 = 0, p2 = 0, y2 = 0;
+    for (let t = 0; t < n; t++) { let s = 0; const e = Math.min(x.length, (t + 1) * F); for (let i = t * F; i < e; i++) { const v = x[i]; y1 = a * (y1 + v - p1); p1 = v; y2 = a * (y2 + y1 - p2); p2 = y1; s += y2 * y2; } L[t] = s / F; }
+    const P = box(L, 4), D = P.map(v => 10 * Math.log10(v + 1e-12)), so = Float32Array.from(D).sort(), top = so[Math.floor(n * .95)], low = so[Math.floor(n * .08)];
+    // поют там, где громче и шума, и далёкого хвоста; без пауз порог по шуму не нужен
+    const gate = Math.max(top - 34, top - low > 20 ? low + 9 : -200), w = D.map(v => Math.max(0, Math.min(1, (v - gate) / 4)));
+    const act = Array.from(D).filter((v, t) => w[t] > .9).sort((p, q) => p - q); if (act.length < 50) return x;
+    const mid = act[act.length >> 1], blur = (v, r) => box(box(v, r), r);
+    // сначала ровняем фразы (около полсекунды), а ближе к концу ползунка ещё и отдельные слоги
+    const G = new Float32Array(n + 1);
+    const pass = (r, k) => {
+      const W1 = blur(w, r), E1 = blur(P.map((v, t) => v * w[t] * Math.pow(10, G[t] / 10)), r), g = new Float32Array(n);
+      for (let t = 0; t < n; t++) g[t] = (mid - 10 * Math.log10(E1[t] / (W1[t] + 1e-6) + 1e-12)) * k * w[t];
+      const q = Math.max(3, Math.round(r * .8)), W2 = blur(w, q), G2 = blur(g, q);
+      for (let t = 0; t < n; t++) G[t] = Math.max(-o.down, Math.min(o.up, G[t] + G2[t] / (W2[t] + .08)));
+    };
+    pass(14, o.k); if (v0 > .6) pass(5, (v0 - .6) * 2);
+    for (let t = 0; t < n; t++) G[t] = Math.pow(10, G[t] / 20); G[n] = G[n - 1];
+    const y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) { const q = Math.max(0, i / F - .5), t = Math.floor(q); y[i] = x[i] * (G[t] + (G[t + 1] - G[t]) * (q - t)); }
+    return y;
+  }
+  root.DSP = { even, clean, curve, pick, features, align, warp, lagAt };
   if (typeof importScripts === 'function') {
     let G = null, gid = null, last = null, lastKey = null;
     root.onmessage = e => {
       const m = e.data; let r = m.fit;
       try {
         if (!r) { if (gid !== m.gid) { G = features(m.guide, m.gsr); gid = m.gid; } r = align(G, features(m.voice, m.sr), m.nominal, m.hint, m.local); }
-        const key = m.key + '|' + m.clean; if (lastKey !== key) { last = clean(m.voice, m.sr, m.clean); lastKey = key; }
+        const key = m.key + '|' + m.clean + '|' + m.even; if (lastKey !== key) { last = even(clean(m.voice, m.sr, m.clean), m.sr, m.even); lastKey = key; }
         const pcm = Float32Array.from(warp(last, m.sr, m.nominal, r.path));
         root.postMessage({ id: m.id, fit: r, pcm }, [pcm.buffer]);
       } catch (err) { root.postMessage({ id: m.id, error: String(err) }); }
